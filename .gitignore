@@ -28,3 +28,4 @@ Thumbs.db
 data/DEV_CREDENTIALS.txt
 backups/
 agent_sandbox/
+data/server_monitor/
