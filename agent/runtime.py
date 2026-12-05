@@ -20,7 +20,7 @@ from shared.queue import EventQueue
 from shared.uploader import CredentialRejected, Uploader
 
 from agent import VERSION
-from agent.fim import Baseline, Detector
+from agent.fim import Baseline, Detector, open_shared
 from agent.paths import validate_watch_path
 
 STOP_FILE = "STOP"
@@ -42,7 +42,8 @@ class EvidenceOutbox:
     def add(self, event_uid, path, sha256):
         dest = os.path.join(self.dir, event_uid + ".bin")
         try:
-            shutil.copyfile(path, dest)
+            with open_shared(path) as src, open(dest, "wb") as out:  # never lock the user's file
+                shutil.copyfileobj(src, out)
         except OSError:
             return
         with open(dest, "rb") as f:

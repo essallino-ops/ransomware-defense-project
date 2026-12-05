@@ -56,6 +56,34 @@ def shannon_entropy(data):
     return -sum(c / n * math.log2(c / n) for c in counts if c)
 
 
+def open_shared(path):
+    """Open a file read-only WITHOUT blocking other programs.
+
+    Python's open() on Windows denies FILE_SHARE_DELETE, so while the agent
+    hashes a file the user's own applications could not rename or delete it
+    ("file is being used by another process"). A monitoring tool must never do
+    that, so on Windows the file is opened with read/write/delete sharing."""
+    if os.name != "nt":
+        return open(path, "rb")
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                                wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    k32.CreateFileW.restype = wintypes.HANDLE
+    GENERIC_READ, SHARE_ALL, OPEN_EXISTING, NORMAL = 0x80000000, 0x1 | 0x2 | 0x4, 3, 0x80
+    h = k32.CreateFileW(path, GENERIC_READ, SHARE_ALL, None, OPEN_EXISTING, NORMAL, None)
+    if h in (None, wintypes.HANDLE(-1).value):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        fd = msvcrt.open_osfhandle(h, os.O_RDONLY | os.O_BINARY)
+    except OSError:
+        k32.CloseHandle(h)
+        raise
+    return os.fdopen(fd, "rb")
+
+
 def file_digest(path, max_bytes):
     """(sha256, size, entropy_of_first_64KB) or None if unreadable/too big."""
     try:
@@ -64,7 +92,7 @@ def file_digest(path, max_bytes):
             return None, size, None
         sha = hashlib.sha256()
         sample = b""
-        with open(path, "rb") as f:
+        with open_shared(path) as f:
             for chunk in iter(lambda: f.read(1024 * 1024), b""):
                 if len(sample) < ENTROPY_SAMPLE:
                     sample += chunk[:ENTROPY_SAMPLE - len(sample)]

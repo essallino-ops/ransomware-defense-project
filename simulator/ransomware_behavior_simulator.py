@@ -80,6 +80,19 @@ def xor_bytes(data, key=XOR_KEY):
     return bytes(b ^ key for b in data)
 
 
+def _remove_with_retry(path, attempts=20):
+    """Antivirus, the search indexer or a monitoring agent may hold a file for
+    a moment on Windows; retry briefly instead of aborting half-way."""
+    for i in range(attempts):
+        try:
+            os.remove(path)
+            return
+        except PermissionError:
+            if i == attempts - 1:
+                raise
+            time.sleep(0.1)
+
+
 def run_simulation(sandbox=DEFAULT_SANDBOX, delay=0.05):
     sandbox = check_sandbox(sandbox)
     if any(f.endswith(LOCK_EXT) for f in os.listdir(sandbox)):
@@ -99,7 +112,7 @@ def run_simulation(sandbox=DEFAULT_SANDBOX, delay=0.05):
         pad = bytes(rnd.getrandbits(8) for _ in range(8192))
         with open(full + LOCK_EXT, "wb") as f:
             f.write(len(data).to_bytes(4, "big") + xor_bytes(data) + pad)
-        os.remove(full)
+        _remove_with_retry(full)
         touched += 1
         log(f"Modified: {fname} -> {fname}{LOCK_EXT}")
         time.sleep(delay)
@@ -123,7 +136,7 @@ def restore_files(sandbox=DEFAULT_SANDBOX):
             n = int.from_bytes(blob[:4], "big")
             with open(full[:-len(LOCK_EXT)], "wb") as f:
                 f.write(xor_bytes(blob[4:4 + n]))
-            os.remove(full)
+            _remove_with_retry(full)
             restored += 1
     log(f"Restored {restored} files to their original state.")
     return restored

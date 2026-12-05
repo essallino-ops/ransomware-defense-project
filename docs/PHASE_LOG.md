@@ -92,7 +92,35 @@ Semua angka tes di bawah adalah hasil **nyata** dari `pytest` yang dijalankan.
 - **Hasil tes:** `103 passed in 48.64s` (0 skipped) terhadap `rdf_test`.
 - **Keterbatasan:** server ini bukan Windows Service — harus dijalankan `pg_laragon.ps1 start` setelah restart.
 
-## Verifikasi di browser (5 Des 2026, dev server lokal, SQLite)
+## Phase 15 — Verifikasi browser di PostgreSQL, perbaikan bug, autostart agent (5 Des 2026)
+
+- **Tujuan:** mengulang uji ujung-ke-ujung memakai PostgreSQL dan membuat agent jalan otomatis.
+- **Uji admin (skrip HTTP, password dibaca dari file tanpa ditampilkan):** login Admin 200, daftar
+  user/perangkat/audit log terbuka, undangan dibuat 201, password salah 401.
+- **Uji browser:** aktivasi undangan User D → "Dashboard Saya" kosong; perangkat & event User A → 404;
+  halaman/API admin → 403; tautan undangan yang sudah dipakai → "Undangan ini sudah dipakai."
+- **Bug 1 ditemukan & diperbaiki — zona waktu:** di PostgreSQL (server berzona Asia/Jakarta) waktu
+  kedaluwarsa kode aktivasi tampil "23:29 UTC" padahal seharusnya 16:29 UTC. Perbaikan: koneksi
+  PostgreSQL dipaksa `timezone=UTC`, filter template `utc`, dan API menormalkan ke UTC.
+  Tes regresi: `tests/test_timezones.py`.
+- **Bug 2 ditemukan & diperbaiki — agent mengunci file pengguna:** saat agent membaca/meng-hash file,
+  program lain gagal menghapus/mengganti nama file itu (`WinError 32`), sehingga simulator berhenti di
+  tengah jalan. Ini juga akan mengganggu aplikasi pengguna sungguhan. Perbaikan: agent membuka file
+  dengan berbagi baca/tulis/hapus (`CreateFileW` + `FILE_SHARE_DELETE`), termasuk saat menyalin bukti;
+  simulator mencoba ulang sebentar bila file sedang dipakai. Tes regresi: `tests/test_agent_file_sharing.py`
+  (dibuktikan juga bahwa `open()` biasa memang memblokir).
+- **Fitur baru — autostart:** `python -m agent autostart install|status|remove` (`agent/autostart.py`):
+  tugas Task Scheduler per-user, LeastPrivilege, tanpa admin, jeda 30 detik setelah login, restart
+  bila crash, tidak pernah dua instans (`IgnoreNew` + kunci file `agent.lock`), log ke
+  `agent_data/agent.log` (rotasi 5 MB). `uninstall --yes` ikut menghapus tugasnya. Tes: `tests/test_agent_autostart.py`.
+- **Dipasang di laptop ini:** tugas `RDF Windows Agent 9129ee0c` aktif (Status Running, user faizal),
+  memantau folder `agent_sandbox`. Agent kedua yang dijalankan manual ditolak.
+- **Uji ujung-ke-ujung dengan agent dari autostart:** simulator selesai tanpa error, antrean terkirim
+  habis, insiden critical terbuka, ransom note tersimpan sebagai bukti; tombol "Verifikasi SHA-256" →
+  "Integritas cocok", chain of custody mencatat collected/viewed/verified. Sandbox dipulihkan.
+- **Hasil tes:** PostgreSQL 116 passed; SQLite 115 passed, 1 skipped.
+
+## Verifikasi di browser pertama (5 Des 2026, dev server lokal, SQLite)
 
 Dilakukan nyata di browser terhadap `http://localhost`:
 
@@ -110,8 +138,8 @@ Dilakukan nyata di browser terhadap `http://localhost`:
 ## Hasil tes otomatis terakhir
 
 ```
-PostgreSQL 18.4 (rdf_test):  103 passed in 48.64s
-SQLite (tanpa .env):         102 passed, 1 skipped in 32.89s   (skip = tes migrasi PostgreSQL)
+PostgreSQL 18.4 (rdf_test):  116 passed in 45.17s
+SQLite (sqlite://):          115 passed, 1 skipped in 22.28s   (skip = tes migrasi khusus PostgreSQL)
 ```
 
 | File | Jumlah tes |
@@ -122,18 +150,21 @@ SQLite (tanpa .env):         102 passed, 1 skipped in 32.89s   (skip = tes migra
 | test_agent_offline_sync.py | 23 |
 | test_server_monitor.py | 19 |
 | test_migrations.py | 2 (SQLite + PostgreSQL) |
+| test_timezones.py | 3 |
+| test_agent_autostart.py | 7 |
+| test_agent_file_sharing.py | 3 |
 
 ## Keterbatasan yang diketahui
 
 - PostgreSQL development (Laragon, port 5434) bukan Windows Service: jalankan
-  `scripts\pg_laragon.ps1 start` setelah laptop restart. Verifikasi browser di atas dilakukan saat
-  masih memakai SQLite; alur yang sama kini tercakup tes otomatis di PostgreSQL.
+  `scripts\pg_laragon.ps1 start` setelah laptop restart.
 - Row-Level Security PostgreSQL belum diterapkan (isolasi dijamin di aplikasi dan diuji).
 - WAF di server monitor edukatif, bukan perlindungan produksi.
 - Rate limit di memori (per proses) kecuali `RATELIMIT_STORAGE_URI` diarahkan ke Redis.
 - Penyimpanan bukti baru implementasi direktori lokal privat; object storage cloud belum dibuat.
 - Email undangan tidak dikirim otomatis.
-- Belum ada installer Windows Service untuk agent.
+- Agent berjalan otomatis lewat tugas Task Scheduler per-user (bukan Windows Service): hanya aktif
+  setelah user login, bukan saat Windows menyala sebelum login.
 - Pada path folder yang sangat panjang (> 260 karakter) ekstensi C SQLAlchemy dimatikan otomatis
   (pakai implementasi Python murni — lebih lambat, fungsi sama).
 - Informasi IP/jaringan hanyalah indikator teknis, bukan bukti identitas pelaku.

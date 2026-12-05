@@ -49,6 +49,7 @@ def create_app(config_name=None, overrides=None):
     app.config.setdefault("RATELIMIT_DEFAULTS", app.config.get("RATELIMIT_DEFAULT"))
     limiter.init_app(app)
     from backend import models  # noqa: F401  (register tables)
+    app.add_template_filter(models.as_utc, "utc")
 
     from backend.security import load_current_user
     app.before_request(load_current_user)
@@ -81,6 +82,13 @@ def _check_config(app):
     if uri.startswith("postgresql://"):
         uri = "postgresql+psycopg://" + uri[len("postgresql://"):]
     app.config["SQLALCHEMY_DATABASE_URI"] = uri
+    if uri.startswith("postgresql"):
+        # always talk UTC, whatever timezone the PostgreSQL server was installed with
+        opts = dict(app.config.get("SQLALCHEMY_ENGINE_OPTIONS") or {})
+        connect_args = dict(opts.get("connect_args") or {})
+        connect_args.setdefault("options", "-c timezone=UTC")
+        opts["connect_args"] = connect_args
+        app.config["SQLALCHEMY_ENGINE_OPTIONS"] = opts
     if app.config["ENV_NAME"] == "production" and uri.startswith("sqlite"):
         raise RuntimeError("Production must use PostgreSQL (DATABASE_URL=postgresql://...)")
 

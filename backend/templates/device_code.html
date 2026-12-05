@@ -5,7 +5,7 @@
 <section class="card">
   <h2>Kode aktivasi sekali pakai</h2>
   <div class="secret-box"><code id="code">{{ code }}</code><button class="btn secondary small" type="button" data-copy="#code">Salin</button></div>
-  <p class="notice">Kode ini hanya ditampilkan sekali, berlaku sampai {{ device.pairing_expires_at.strftime('%Y-%m-%d %H:%M') }} UTC, dan hangus setelah dipakai. Jangan bagikan ke orang lain.</p>
+  <p class="notice">Kode ini hanya ditampilkan sekali, berlaku sampai {{ (device.pairing_expires_at|utc).strftime('%Y-%m-%d %H:%M') }} UTC, dan hangus setelah dipakai. Jangan bagikan ke orang lain.</p>
   <h2>Langkah di perangkat</h2>
   {% if device.device_type == 'server' %}
   <pre class="json">python -m server_monitor pair --server {{ request.host_url.rstrip('/') }} --code {{ code }}

@@ -17,7 +17,7 @@ perilaku mirip ransomware, mengelola insiden, dan menyimpan bukti digital secara
 | Kode bersama | `shared/` | Skema event, antrean SQLite, uploader (retry/backoff/ack), DPAPI |
 | Simulator aman | `simulator/` | Meniru *pola* ransomware pada file dummy di sandbox, reversibel |
 | Migrasi DB | `migrations/` | Alembic (PostgreSQL / SQLite dev) |
-| Tes otomatis | `tests/` | 103 tes pytest |
+| Tes otomatis | `tests/` | 116 tes pytest |
 | Dokumentasi | `docs/` | Audit, log fase, arsitektur, deployment |
 
 ## Persyaratan
@@ -130,6 +130,26 @@ yang dipantau boleh dihapus manual). Hentikan agent dulu dengan `stop` sebelum `
 cabut (revoke) perangkat di dashboard. Folder sistem (root drive, Windows,
 Program Files, ProgramData, root folder home/AppData) ditolak. HTTP hanya diizinkan ke `localhost`.
 
+### Menjalankan agent otomatis saat Windows login
+
+```powershell
+.\.venv\Scripts\python.exe -m agent autostart install
+```
+
+Membuat satu tugas **Task Scheduler milik user Anda** (tanpa hak Administrator, bukan Windows Service)
+yang menjalankan agent tanpa jendela 30 detik setelah login, me-restart-nya bila crash, dan tidak
+pernah menjalankan dua agent sekaligus. Log: `agent_data\agent.log` (diputar pada 5 MB).
+
+```powershell
+.\.venv\Scripts\python.exe -m agent autostart status
+```
+```powershell
+.\.venv\Scripts\python.exe -m agent autostart remove
+```
+
+`uninstall --yes` juga menghapus tugas autostart. Agent membaca file dalam mode berbagi
+(`FILE_SHARE_DELETE`), sehingga tidak pernah menghalangi aplikasi Anda mengganti nama/menghapus file.
+
 Saat offline, event disimpan di antrean SQLite lokal dan dikirim ulang (backoff eksponensial).
 Event dihapus dari antrean **hanya setelah** server mengakui (ack); server menolak duplikat.
 
@@ -166,10 +186,10 @@ Hanya folder dengan file penanda `.rdf_sandbox` yang diterima, dan hanya file `d
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-Hasil terakhir (5 Des 2026, terhadap PostgreSQL 18.4 `rdf_test`): **103 passed, 0 skipped**.
+Hasil terakhir (5 Des 2026, terhadap PostgreSQL 18.4 `rdf_test`): **116 passed, 0 skipped**.
 Tes memakai `TEST_DATABASE_URL` dari `.env`; nama database wajib berakhiran `_test` karena tes
 membuat & menghapus tabel di database tes tersebut saja (`rdf_dev` tidak disentuh).
-Tanpa `.env`, tes berjalan di SQLite memori (102 passed, 1 skipped).
+Tanpa `.env`, tes berjalan di SQLite memori (115 passed, 1 skipped).
 
 ## Backup
 

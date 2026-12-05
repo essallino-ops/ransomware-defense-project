@@ -18,7 +18,7 @@ from backend.audit import audit
 from backend.authz import get_scoped_or_404, parse_uuid_or_404, scope
 from backend.extensions import csrf, db, limiter
 from backend.models import (
-    AuditLog, Device, Evidence, Incident, Invitation, SecurityEvent, SEVERITIES, User,
+    AuditLog, Device, as_utc, Evidence, Incident, Invitation, SecurityEvent, SEVERITIES, User,
 )
 from backend.security import (
     agent_required, api_admin_required, api_error, api_login_required, is_locked, login_user,
@@ -186,7 +186,7 @@ def devices_create():
     db.session.commit()
     out = S.device_json(device)
     out["activation_code"] = code  # shown once
-    out["activation_expires_at"] = device.pairing_expires_at.isoformat()
+    out["activation_expires_at"] = as_utc(device.pairing_expires_at).isoformat()
     return jsonify(out), 201
 
 
@@ -202,7 +202,7 @@ def devices_pairing_code(device_id):
     device = get_scoped_or_404(Device, device_id, g.user)
     code = services.regenerate_pairing_code(device)
     db.session.commit()
-    return jsonify({"activation_code": code, "activation_expires_at": device.pairing_expires_at.isoformat()})
+    return jsonify({"activation_code": code, "activation_expires_at": as_utc(device.pairing_expires_at).isoformat()})
 
 
 @bp.post("/devices/<device_id>/revoke")
@@ -401,7 +401,7 @@ def evidence_get(evidence_id):
     services.log_evidence_access(ev, "viewed", user=g.user, ip=request.remote_addr)
     db.session.commit()
     out = S.evidence_json(ev)
-    out["access_history"] = [{"action": a.action, "result": a.result, "at": a.at.isoformat(),
+    out["access_history"] = [{"action": a.action, "result": a.result, "at": as_utc(a.at).isoformat(),
                               "user": a.user.email if a.user else None, "agent_id": str(a.agent_id) if a.agent_id else None}
                              for a in ev.access_log.limit(100)]
     return jsonify(out)

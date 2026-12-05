@@ -3,7 +3,7 @@
 {% macro st(s, label=None) %}<span class="badge st-{{ s }}">{{ label or s }}</span>{% endmacro %}
 
 {% macro ts(dt) -%}
-{%- if dt -%}<time datetime="{{ dt.isoformat() }}{% if not dt.tzinfo %}+00:00{% endif %}">{{ dt.strftime('%Y-%m-%d %H:%M:%S') }} UTC</time>{%- else -%}<span class="dim">-</span>{%- endif -%}
+{%- if dt -%}{%- set dt = dt|utc -%}<time datetime="{{ dt.isoformat() }}">{{ dt.strftime('%Y-%m-%d %H:%M:%S') }} UTC</time>{%- else -%}<span class="dim">-</span>{%- endif -%}
 {%- endmacro %}
 
 {% macro device_status(d) -%}
