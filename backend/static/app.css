@@ -38,7 +38,7 @@ code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: .85e
 .who { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: .82rem; }
 .main { padding: 1.6rem 2rem 3rem; min-width: 0; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.2rem; }
-.menu-toggle { display: none; }
+.btn.menu-toggle { display: none; }
 
 /* cards & grids */
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem 1.2rem; margin-bottom: 1.1rem; }
@@ -108,7 +108,7 @@ pre.json { background: var(--bg); border: 1px solid var(--border); border-radius
   .shell { grid-template-columns: 1fr; }
   .side { position: static; height: auto; display: none; }
   .side.open { display: block; }
-  .menu-toggle { display: inline-block; margin-bottom: 1rem; }
+  .btn.menu-toggle { display: inline-block; margin-bottom: 1rem; }
   .main { padding: 1rem 16px 2rem; }
   .grid-2 { grid-template-columns: 1fr; }
   dl.kv { grid-template-columns: 1fr; gap: .1rem; }

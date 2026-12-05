@@ -17,7 +17,10 @@ def app(tmp_path):
     app = create_app("testing", {"EVIDENCE_STORAGE_DIR": str(tmp_path / "evidence"),
                                  "WTF_CSRF_ENABLED": False})
     with app.app_context():
-        if app.config["SQLALCHEMY_DATABASE_URI"].startswith("postgresql"):
+        uri = app.config["SQLALCHEMY_DATABASE_URI"]
+        if uri.startswith("postgresql"):
+            # safety: tests wipe tables, so only ever run against a database named *_test
+            assert db.engine.url.database.endswith("_test"), "TEST_DATABASE_URL must point to a *_test database"
             db.drop_all()
         db.create_all()
         yield app

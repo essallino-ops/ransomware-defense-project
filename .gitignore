@@ -26,3 +26,4 @@ agent_data/
 Thumbs.db
 .vscode/
 data/DEV_CREDENTIALS.txt
+backups/

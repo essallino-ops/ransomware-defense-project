@@ -1,0 +1,11 @@
+.venv
+.env
+.git
+data
+logs
+agent_data
+evidence_store
+simulator
+tests
+docs
+**/__pycache__

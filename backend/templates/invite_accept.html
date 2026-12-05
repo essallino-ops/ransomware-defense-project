@@ -1,5 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Aktivasi Akun{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Anda sedang login</h1>
+  <p>Anda login sebagai <b>{{ current_user.email }}</b>. Untuk mengaktifkan akun dari undangan ini,
+     logout terlebih dahulu lalu buka tautan undangan lagi (sebaiknya di browser / jendela private terpisah).</p>
+</div>
+{% endblock %}
 {% block auth %}
 <div class="auth">
   <div class="card">
