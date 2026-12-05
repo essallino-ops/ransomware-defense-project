@@ -120,6 +120,23 @@ Semua angka tes di bawah adalah hasil **nyata** dari `pytest` yang dijalankan.
   "Integritas cocok", chain of custody mencatat collected/viewed/verified. Sandbox dipulihkan.
 - **Hasil tes:** PostgreSQL 116 passed; SQLite 115 passed, 1 skipped.
 
+## Phase 16 — Masuk dengan Google (6 Des 2026)
+
+- **Tujuan:** pengguna bisa login memakai akun Google yang ada di browser, tanpa melanggar invite-only.
+- **Perubahan kode:** `backend/google_auth.py` (OIDC Authorization Code + PKCE S256, `state`/`nonce`,
+  batas 10 menit, validasi `iss`/`aud`/`exp`/`iat`/`nonce`/`email_verified`), `services.accept_invitation_google`,
+  kolom `users.google_sub` (unik) + migrasi additive `b7c2e91f4a10` (tanpa menghapus apa pun),
+  tombol di halaman login & undangan, `scripts/set_google_oauth.ps1` (Secret diketik tersembunyi ke `.env`).
+  Sekalian: `_safe_next` kini juga menolak `/\evil.com` (open redirect).
+- **Aturan:** login Google hanya untuk user yang sudah ada & aktif (penautan `sub` saat login pertama;
+  email yang sudah tertaut ke akun Google lain ditolak); aktivasi undangan via Google hanya bila email
+  Google = email undangan. Akun yang dibuat via Google tidak punya password yang bisa dipakai.
+- **Migrasi:** dijalankan ke `rdf_dev` (455e794dea6a → b7c2e91f4a10).
+- **Pengujian:** `tests/test_google_login.py` 21 tes (Google disimulasikan; tanpa jaringan).
+  Total PostgreSQL **137 passed**; SQLite 136 passed, 1 skipped.
+- **Belum diuji dengan Google sungguhan:** butuh OAuth Client milik pemilik project (dibuat sendiri di
+  Google Cloud Console; tidak dibuat oleh asisten).
+
 ## Verifikasi di browser pertama (5 Des 2026, dev server lokal, SQLite)
 
 Dilakukan nyata di browser terhadap `http://localhost`:
@@ -138,8 +155,8 @@ Dilakukan nyata di browser terhadap `http://localhost`:
 ## Hasil tes otomatis terakhir
 
 ```
-PostgreSQL 18.4 (rdf_test):  116 passed in 45.17s
-SQLite (sqlite://):          115 passed, 1 skipped in 22.28s   (skip = tes migrasi khusus PostgreSQL)
+PostgreSQL 18.4 (rdf_test):  137 passed in 79.78s
+SQLite (sqlite://):          136 passed, 1 skipped in 31.78s   (skip = tes migrasi khusus PostgreSQL)
 ```
 
 | File | Jumlah tes |
@@ -153,6 +170,7 @@ SQLite (sqlite://):          115 passed, 1 skipped in 22.28s   (skip = tes migra
 | test_timezones.py | 3 |
 | test_agent_autostart.py | 7 |
 | test_agent_file_sharing.py | 3 |
+| test_google_login.py | 21 |
 
 ## Keterbatasan yang diketahui
 

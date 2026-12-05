@@ -63,6 +63,8 @@ class User(db.Model):
     created_at = db.Column(TS, nullable=False, default=utcnow)
     updated_at = db.Column(TS, nullable=False, default=utcnow, onupdate=utcnow)
     last_login_at = db.Column(TS)
+    # Google account "sub" (stable ID) once the user has signed in with Google; unique
+    google_sub = db.Column(db.String(255), unique=True)
 
     devices = db.relationship("Device", back_populates="owner", lazy="dynamic")
 

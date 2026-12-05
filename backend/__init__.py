@@ -58,6 +58,8 @@ def create_app(config_name=None, overrides=None):
     from backend.web import bp as web_bp
     app.register_blueprint(api_bp)
     app.register_blueprint(web_bp)
+    from backend.google_auth import bp as google_bp
+    app.register_blueprint(google_bp)
 
     from backend.cli import register_cli
     register_cli(app)

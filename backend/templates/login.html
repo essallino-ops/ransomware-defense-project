@@ -16,6 +16,13 @@
       <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
       <button class="btn w-full" type="submit">Masuk</button>
     </form>
+    {% if google_login %}
+    <div class="or-divider"><span>atau</span></div>
+    <a class="btn google w-full" href="{{ url_for('google.start', mode='login', next=request.args.get('next', '')) }}">
+      <span class="g-mark" aria-hidden="true">G</span> Masuk dengan Google
+    </a>
+    <p class="dim small-note">Hanya untuk email yang sudah diundang Admin.</p>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

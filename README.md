@@ -17,7 +17,7 @@ perilaku mirip ransomware, mengelola insiden, dan menyimpan bukti digital secara
 | Kode bersama | `shared/` | Skema event, antrean SQLite, uploader (retry/backoff/ack), DPAPI |
 | Simulator aman | `simulator/` | Meniru *pola* ransomware pada file dummy di sandbox, reversibel |
 | Migrasi DB | `migrations/` | Alembic (PostgreSQL / SQLite dev) |
-| Tes otomatis | `tests/` | 116 tes pytest |
+| Tes otomatis | `tests/` | 137 tes pytest |
 | Dokumentasi | `docs/` | Audit, log fase, arsitektur, deployment |
 
 ## Persyaratan
@@ -100,6 +100,29 @@ Server produksi lokal (waitress, http://127.0.0.1:8000):
 ```
 
 Health check: `/healthz` (proses hidup) dan `/readyz` (database siap).
+
+## Masuk dengan Google (opsional)
+
+Tetap **invite-only**: Google hanya membuktikan pemilik email. Login Google hanya diterima untuk
+pengguna yang sudah ada (login pertama menautkan akun Google-nya), dan dari tautan undangan hanya
+akun Google dengan email yang sama persis dengan email undangan. Fitur mati (tombol tidak tampil)
+sampai Client ID & Secret diisi.
+
+1. Google Cloud Console → *APIs & Services* → *OAuth consent screen*: tipe **External**, status
+   *Testing*, tambahkan email Anda sebagai *Test user*.
+2. *Credentials* → *Create credentials* → *OAuth client ID* → **Web application**.
+   *Authorized redirect URIs*: `http://localhost:5001/auth/google/callback`
+3. Simpan ke `.env` (Secret diketik tersembunyi, tidak pernah tampil):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\set_google_oauth.ps1
+```
+
+4. Restart dashboard. Buka dashboard lewat `http://localhost:5001` (bukan `127.0.0.1`) agar
+   redirect URI cocok.
+
+Keamanan: alur Authorization Code + PKCE (S256), `state` & `nonce` acak, kedaluwarsa 10 menit,
+validasi `iss`/`aud`/`exp`/`nonce`/`email_verified`; tiap login/penautan/penolakan masuk audit log.
 
 ## Alur pengguna
 
@@ -186,10 +209,10 @@ Hanya folder dengan file penanda `.rdf_sandbox` yang diterima, dan hanya file `d
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-Hasil terakhir (5 Des 2026, terhadap PostgreSQL 18.4 `rdf_test`): **116 passed, 0 skipped**.
+Hasil terakhir (5 Des 2026, terhadap PostgreSQL 18.4 `rdf_test`): **137 passed, 0 skipped**.
 Tes memakai `TEST_DATABASE_URL` dari `.env`; nama database wajib berakhiran `_test` karena tes
 membuat & menghapus tabel di database tes tersebut saja (`rdf_dev` tidak disentuh).
-Tanpa `.env`, tes berjalan di SQLite memori (115 passed, 1 skipped).
+Tanpa `.env`, tes berjalan di SQLite memori (136 passed, 1 skipped).
 
 ## Backup
 

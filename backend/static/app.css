@@ -117,3 +117,11 @@ pre.json { background: var(--bg); border: 1px solid var(--border); border-radius
 .brand-sub { font-weight: 400; font-size: .75rem; }
 .mt { margin-top: .6rem; }
 .w-full { width: 100%; }
+
+/* "Masuk dengan Google" */
+.btn.google { display: flex; align-items: center; justify-content: center; gap: .55rem; background: #fff; color: #1f1f1f; border: 1px solid #dadce0; }
+.btn.google:hover { background: #f1f3f4; color: #1f1f1f; }
+.g-mark { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: #4285f4; color: #fff; font-weight: 700; font-size: .8rem; }
+.or-divider { display: flex; align-items: center; gap: .6rem; margin: 1rem 0; color: var(--dim, #8b95a7); font-size: .85rem; }
+.or-divider::before, .or-divider::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
+.small-note { font-size: .8rem; margin-top: .5rem; }

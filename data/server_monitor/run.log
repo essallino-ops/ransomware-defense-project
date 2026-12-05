@@ -1,0 +1,4 @@
+C:\Users\faizal\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\c53c0395-a79d-4506-bf08-07b51ed18515\38f8f862-59b4-4884-80d6-cb8323de71fc\scratch-2026-12-05-9002ac\ransomware-defense-project\.venv\Lib\site-packages\requests\__init__.py:92: RequestsDependencyWarning: Unable to find acceptable character detection dependency (chardet or charset_normalizer).
+  warnings.warn(
+WARNING:server_monitor.alerts:[ALERT] Honeytoken triggered | Bait 'wp-config.php.bak' accessed. Source IP: 127.0.0.1
+WARNING:server_monitor.alerts:[ALERT] WAF blocked a request | IP 127.0.0.1 rule=sql_injection path=/

@@ -60,6 +60,12 @@ class Config:
     # Device is considered offline after this long without a heartbeat
     DEVICE_OFFLINE_AFTER = timedelta(minutes=_int("DEVICE_OFFLINE_MINUTES", 5))
 
+    # Optional "Masuk dengan Google" (OpenID Connect). Off unless both values are set.
+    # Still invite-only: Google only proves the email; the account/invitation must already exist.
+    GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
+    GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+    GOOGLE_REDIRECT_URI = os.environ.get("GOOGLE_REDIRECT_URI", "")  # default: <this host>/auth/google/callback
+
     # Login brute-force protection
     MAX_FAILED_LOGINS = 5
     LOCKOUT_MINUTES = 15

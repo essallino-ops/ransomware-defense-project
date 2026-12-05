@@ -5,6 +5,7 @@ paths enforce exactly the same rules.
 """
 
 import re
+import secrets
 
 from flask import current_app
 from sqlalchemy import func
@@ -91,6 +92,34 @@ def accept_invitation(token, full_name, password):
     inv.accepted_at = utcnow()
     inv.accepted_user_id = user.id
     audit("invitation.accepted", "invitation", inv.id, {"email": inv.email}, actor=user)
+    return user
+
+
+def accept_invitation_google(token, google_email, google_sub, full_name):
+    """Activate an invitation with a verified Google account instead of a password.
+    The Google email must be exactly the invited email."""
+    inv, problem = find_invitation(token)
+    if problem:
+        raise ServiceError({"invalid": "Undangan tidak valid.", "expired": "Undangan sudah kedaluwarsa.",
+                            "revoked": "Undangan sudah dibatalkan.", "accepted": "Undangan sudah dipakai."}[problem],
+                           f"invitation_{problem}", 400)
+    if normalise_email(google_email) != inv.email:
+        raise ServiceError(f"Akun Google ({google_email}) tidak sama dengan email yang diundang. "
+                           "Pilih akun Google yang benar.", "google_email_mismatch", 403)
+    if db.session.scalar(db.select(User).where(User.email == inv.email)):
+        raise ServiceError("Email ini sudah terdaftar.", "email_exists", 409)
+    if db.session.scalar(db.select(User).where(User.google_sub == google_sub)):
+        raise ServiceError("Akun Google ini sudah terhubung ke pengguna lain.", "google_in_use", 409)
+    name = (full_name or "").strip()[:120] or inv.email.split("@")[0]
+    # Google-only account: the stored hash is of a random secret nobody knows,
+    # so password login is impossible for this account.
+    user = User(email=inv.email, full_name=name, password_hash=hash_password(secrets.token_urlsafe(32)),
+                role=inv.role, google_sub=google_sub)
+    db.session.add(user)
+    db.session.flush()
+    inv.accepted_at = utcnow()
+    inv.accepted_user_id = user.id
+    audit("invitation.accepted", "invitation", inv.id, {"email": inv.email, "method": "google"}, actor=user)
     return user
 
 

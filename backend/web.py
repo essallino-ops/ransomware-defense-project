@@ -24,6 +24,7 @@ from backend.security import (
 )
 from backend import services
 from backend.services import ServiceError
+from backend.google_auth import google_enabled
 
 bp = Blueprint("web", __name__)
 PER_PAGE = 25
@@ -33,7 +34,8 @@ PER_PAGE = 25
 def inject():
     return {"current_user": g.get("user"), "SEVERITIES": SEVERITIES, "INCIDENT_STATUSES": INCIDENT_STATUSES,
             "DEVICE_TYPES": DEVICE_TYPES, "ROLES": ROLES,
-            "offline_after": current_app.config["DEVICE_OFFLINE_AFTER"]}
+            "offline_after": current_app.config["DEVICE_OFFLINE_AFTER"],
+            "google_login": google_enabled()}
 
 
 def _page():
@@ -51,7 +53,8 @@ def _paged(query):
 
 
 def _safe_next(target):
-    if target and urlparse(target).netloc == "" and target.startswith("/") and not target.startswith("//"):
+    if (target and urlparse(target).netloc == "" and target.startswith("/")
+            and not target.startswith(("//", "/\\")) and "\\" not in target):
         return target
     return url_for("web.dashboard")
 
@@ -110,7 +113,7 @@ def accept_invite(token):
                 db.session.rollback()
                 error = e.message
     return render_template("invite_accept.html", inv=inv if not problem else None, problem=problem, error=error,
-                           min_len=current_app.config["PASSWORD_MIN_LENGTH"])
+                           min_len=current_app.config["PASSWORD_MIN_LENGTH"], invite_token=token)
 
 
 @bp.route("/account", methods=["GET", "POST"])
