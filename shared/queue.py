@@ -68,7 +68,7 @@ class EventQueue:
     def enqueue(self, event):
         """Validate and store an event. Returns True if newly queued."""
         ev = validate_event(event)
-        now = _now().isoformat()
+        now = _now().isoformat(timespec="microseconds")
         with self._lock:
             cur = self._conn.execute(
                 "INSERT OR IGNORE INTO queue (event_uid, payload, severity_rank, created_at, next_attempt_at)"
@@ -84,11 +84,11 @@ class EventQueue:
     def enforce_limits(self):
         with self._lock:
             c = self._conn
-            cutoff = (_now() - self.retention).isoformat()
+            cutoff = (_now() - self.retention).isoformat(timespec="microseconds")
             c.execute(
                 "INSERT OR REPLACE INTO dead_letter (event_uid, payload, reason, moved_at)"
                 " SELECT event_uid, payload, 'retention_expired', ? FROM queue WHERE created_at < ?",
-                (_now().isoformat(), cutoff),
+                (_now().isoformat(timespec="microseconds"), cutoff),
             )
             c.execute("DELETE FROM queue WHERE created_at < ?", (cutoff,))
             n = c.execute("SELECT COUNT(*) FROM queue").fetchone()[0]
@@ -104,7 +104,7 @@ class EventQueue:
 
     # ----------------------------------------------------------------- read
     def fetch_batch(self, limit=100):
-        now = _now().isoformat()
+        now = _now().isoformat(timespec="microseconds")
         with self._lock:
             rows = self._conn.execute(
                 "SELECT event_uid, payload FROM queue WHERE next_attempt_at <= ?"
@@ -123,7 +123,7 @@ class EventQueue:
             return cur.rowcount
 
     def mark_retry(self, uids, delay_seconds, error):
-        when = (_now() + timedelta(seconds=delay_seconds)).isoformat()
+        when = (_now() + timedelta(seconds=delay_seconds)).isoformat(timespec="microseconds")
         with self._lock:
             self._conn.executemany(
                 "UPDATE queue SET attempts = attempts + 1, next_attempt_at = ?, last_error = ? WHERE event_uid = ?",
@@ -137,7 +137,7 @@ class EventQueue:
             if row:
                 self._conn.execute(
                     "INSERT OR REPLACE INTO dead_letter (event_uid, payload, reason, moved_at) VALUES (?, ?, ?, ?)",
-                    (uid, row["payload"], str(reason)[:500], _now().isoformat()),
+                    (uid, row["payload"], str(reason)[:500], _now().isoformat(timespec="microseconds")),
                 )
                 self._conn.execute("DELETE FROM queue WHERE event_uid = ?", (uid,))
                 self._conn.commit()

@@ -73,7 +73,9 @@ class AgentTransport:
             raise ConnectionError("simulated network outage")
         path = url.split("://", 1)[1].split("/", 1)[1]
         if files:
-            resp = self.client.post("/" + path, headers=headers, data={**(data or {}), **files},
+            # requests uses (filename, fileobj); the Flask test client uses (fileobj, filename)
+            conv = {k: (v[1], v[0]) for k, v in files.items()}
+            resp = self.client.post("/" + path, headers=headers, data={**(data or {}), **conv},
                                     content_type="multipart/form-data")
         else:
             resp = self.client.post("/" + path, json=json, headers=headers)
