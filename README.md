@@ -1,91 +1,176 @@
-# Sistem Deteksi & Pelacakan Serangan Ransomware (Tugas Keamanan Jaringan)
+# Ransomware Defense & Digital Forensics
 
-Proyek ini adalah sistem pertahanan web yang **nyata dan berfungsi**, dirancang untuk:
-1. Mencegah/menghambat serangan umum ke web (WAF ringan + rate limiting)
-2. Mendeteksi aktivitas mirip ransomware di sistem file (file integrity monitor + honeytoken)
-3. Mencatat dan memperkaya informasi jaringan sumber penyerang (IP, ASN, ISP, negara, skor reputasi)
-4. Menampilkan semuanya secara real-time di dashboard
+Platform **defensif** untuk memantau perangkat Windows dan server website, mendeteksi
+perilaku mirip ransomware, mengelola insiden, dan menyimpan bukti digital secara forensik.
 
-## Yang PENTING untuk dipahami (batasan & etika)
+> Platform ini hanya untuk pertahanan. Tidak ada kode ransomware, penyebaran, penghindaran
+> antivirus, atau kemampuan menyerang perangkat lain. Simulator hanya bekerja pada folder
+> sandbox berisi file dummy dan bisa dipulihkan (`--restore`).
 
-- Sistem ini mengidentifikasi **jejak jaringan** (IP address, ASN/ISP, fingerprint perilaku), **bukan identitas pribadi** penyerang. IP bisa berasal dari VPN/Tor/proxy, dan mengungkap identitas asli di baliknya memerlukan proses hukum (subpoena ke ISP) - ini bukan sesuatu yang bisa dilakukan sistem teknis sendirian.
-- Pengujian sistem ini **tidak** menggunakan ransomware fungsional asli. Folder `simulator/` hanya memanipulasi file dummy yang dibuatnya sendiri, dengan "enkripsi" XOR yang reversibel dan ada mode `--restore`. Ini meniru *pola perilaku* (mass file change, perubahan ekstensi, ransom note) tanpa risiko kehilangan data.
-- Jangan deploy ini ke jaringan/server orang lain tanpa izin, dan jangan arahkan ke sistem produksi nyata tanpa review keamanan tambahan - ini proyek edukasi.
+## Komponen
 
-## Struktur Proyek
-
-```
-app.py                              # Flask app utama (routing, pipeline keamanan)
-modules/
-  db.py                             # Penyimpanan SQLite untuk semua log/event
-  waf.py                            # Deteksi pola serangan (SQLi, XSS, path traversal, dll) + rate limit
-  honeytoken.py                     # Rute file umpan (canary files)
-  threat_intel.py                   # Enrichment IP via ipinfo.io & AbuseIPDB
-  alerts.py                         # Pengiriman alert (console + opsional Telegram)
-  file_integrity_monitor.py         # Watcher pola mirip ransomware (mass file change)
-simulator/
-  ransomware_behavior_simulator.py  # Simulator AMAN untuk testing (--run / --restore)
-templates/, static/                 # Dashboard web
-```
-
-## Cara Menjalankan
-
-### 1. Install dependencies
-```bash
-pip install -r requirements.txt
-```
-
-### 2. (Opsional) Konfigurasi threat intel & alert
-```bash
-export ABUSEIPDB_API_KEY="your_key_here"      # daftar gratis di abuseipdb.com
-export TELEGRAM_BOT_TOKEN="your_bot_token"    # opsional, untuk alert ke HP
-export TELEGRAM_CHAT_ID="your_chat_id"
-```
-Tanpa ini, sistem tetap jalan penuh - hanya skor abuse & alert Telegram yang di-skip.
-
-### 3. Jalankan server web
-```bash
-python app.py
-```
-Buka `http://localhost:5000` (situs) dan `http://localhost:5000/dashboard` (dashboard keamanan).
-
-### 4. Jalankan file integrity monitor (terminal terpisah)
-```bash
-python modules/file_integrity_monitor.py
-```
-Ini akan memantau folder `simulator/sandbox_target/`.
-
-### 5. Uji dengan simulator (terminal lain lagi)
-```bash
-cd simulator
-python ransomware_behavior_simulator.py --run       # jalankan simulasi
-# cek dashboard - seharusnya muncul alert "mass_change_alert"
-python ransomware_behavior_simulator.py --restore    # kembalikan semua file
-```
-
-### 6. Uji WAF & honeytoken
-```bash
-# contoh request mencurigakan (WAF harus blok, status 403)
-curl "http://localhost:5000/?id=1' OR '1'='1"
-
-# akses honeytoken (harus langsung tercatat + alert)
-curl http://localhost:5000/database_backup.sql
-```
-
-## Metodologi Pengujian untuk Laporan
-
-| Pengujian | Tool | Metrik yang diukur |
+| Komponen | Folder | Fungsi |
 |---|---|---|
-| Deteksi pola ransomware (file) | `ransomware_behavior_simulator.py` | Waktu deteksi, jumlah event tercatat |
-| Deteksi serangan web | `curl`/OWASP ZAP dengan payload SQLi/XSS | Detection rate, false positive rate |
-| Honeytoken | akses manual/otomatis ke rute umpan | Apakah 100% akses tercatat + ter-alert |
-| Enrichment IP | request dari IP publik berbeda | Kelengkapan data ASN/ISP/negara/abuse score |
+| Central API + Dashboard | `backend/` | Flask, `/api/v1`, Admin Dashboard & User Dashboard, undangan, RBAC, insiden, bukti |
+| Windows Agent | `agent/` | FIM pada folder yang diizinkan, deteksi pola mencurigakan, antrean SQLite offline, upload HTTPS |
+| Server Monitor | `server_monitor/` | WAF edukasi, rate limit, honeytoken, FIM web-root, threat intel (opsional) → kirim ke Central API |
+| Kode bersama | `shared/` | Skema event, antrean SQLite, uploader (retry/backoff/ack), DPAPI |
+| Simulator aman | `simulator/` | Meniru *pola* ransomware pada file dummy di sandbox, reversibel |
+| Migrasi DB | `migrations/` | Alembic (PostgreSQL / SQLite dev) |
+| Tes otomatis | `tests/` | 103 tes pytest |
+| Dokumentasi | `docs/` | Audit, log fase, arsitektur, deployment |
 
-Jalankan setiap skenario beberapa kali, catat hasilnya di tabel, dan bandingkan kondisi
-"sistem aktif" vs "sistem nonaktif" sebagai bukti efektivitas (before-after).
+## Persyaratan
 
-## Keterbatasan (tulis ini di bagian laporan)
+- Windows 10/11, Python 3.11
+- PostgreSQL (opsional untuk development; tanpa PostgreSQL dipakai SQLite `data/platform_dev.db`)
 
-- IP address dapat dipalsukan (spoofing) atau disembunyikan lewat VPN/Tor - sistem mencatat apa yang terlihat di layer jaringan, bukan identitas sesungguhnya.
-- WAF berbasis signature/pattern sederhana ini bisa dilewati oleh payload yang di-obfuscate; produksi nyata sebaiknya pakai ModSecurity + OWASP CRS atau WAF komersial.
-- Rate limiter in-memory ini reset kalau aplikasi di-restart dan tidak terdistribusi antar banyak server - untuk produksi gunakan Redis-based rate limiting.
+## Instalasi (PowerShell, di folder project)
+
+```powershell
+py -3.11 -m venv .venv
+```
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+```
+
+## Menyiapkan database PostgreSQL development (sekali saja)
+
+Jalankan sendiri — script akan meminta password user `postgres` secara tersembunyi
+(password tidak pernah ditampilkan atau dikirim ke chat). Script membuat role `rdf_app`,
+database `rdf_dev` dan `rdf_test`, lalu menulis `.env` (tidak masuk Git). Script **tidak pernah**
+menghapus database apa pun.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup_dev_db.ps1
+```
+
+Lalu jalankan migrasi:
+
+```powershell
+.\.venv\Scripts\flask.exe --app wsgi db upgrade
+```
+
+Tanpa `.env`, aplikasi memakai SQLite lokal untuk development (jalankan perintah migrasi yang sama).
+
+## Admin pertama (setup awal aman)
+
+Tidak ada registrasi Admin publik. Admin pertama dibuat lewat CLI (password diketik tersembunyi);
+perintah ini menolak jika Admin sudah ada.
+
+```powershell
+.\.venv\Scripts\flask.exe --app wsgi create-admin
+```
+
+Data demo (khusus development; password acak ditulis ke `data/DEV_CREDENTIALS.txt`, tidak masuk Git):
+
+```powershell
+.\.venv\Scripts\flask.exe --app wsgi seed-demo
+```
+
+## Menjalankan dashboard
+
+Development (http://127.0.0.1:5000):
+
+```powershell
+.\.venv\Scripts\python.exe app.py
+```
+
+Server produksi lokal (waitress, http://127.0.0.1:8000):
+
+```powershell
+.\.venv\Scripts\python.exe serve.py
+```
+
+Health check: `/healthz` (proses hidup) dan `/readyz` (database siap).
+
+## Alur pengguna
+
+1. Admin → **Undangan** → masukkan email + pilih role → salin tautan undangan (token sekali pakai,
+   kedaluwarsa, disimpan sebagai hash). Email belum dikirim otomatis; tautan dibagikan manual.
+2. Pengguna membuka tautan → mengisi nama & password → masuk ke **Dashboard Saya**.
+3. Pengguna → **Perangkat Saya** → *Tambah perangkat* → dapat **kode aktivasi sekali pakai**.
+4. Di perangkat Windows, pasang agent (lihat di bawah). Satu pengguna boleh punya banyak perangkat;
+   tiap perangkat punya credential unik yang bisa dicabut (revoke).
+
+## Windows Agent
+
+Data agent disimpan di `.\agent_data` (atau variabel `RDF_AGENT_DATA`). Credential dienkripsi DPAPI.
+
+```powershell
+.\.venv\Scripts\python.exe -m agent pair --server https://dashboard.anda --code XXXX-XXXX-XXXX
+```
+```powershell
+.\.venv\Scripts\python.exe -m agent add-path "C:\Users\NAMA\Documents\Proyek"
+```
+```powershell
+.\.venv\Scripts\python.exe -m agent run
+```
+
+Perintah lain: `status`, `sync` (kirim antrean sekarang), `remove-path`, `stop`, `uninstall --yes`
+(menghapus hanya data agent, bukan folder yang dipantau; file umpan `~rdf_canary_*.txt` di folder
+yang dipantau boleh dihapus manual). Hentikan agent dulu dengan `stop` sebelum `uninstall`, lalu
+cabut (revoke) perangkat di dashboard. Folder sistem (root drive, Windows,
+Program Files, ProgramData, root folder home/AppData) ditolak. HTTP hanya diizinkan ke `localhost`.
+
+Saat offline, event disimpan di antrean SQLite lokal dan dikirim ulang (backoff eksponensial).
+Event dihapus dari antrean **hanya setelah** server mengakui (ack); server menolak duplikat.
+
+## Server Monitor
+
+```powershell
+.\.venv\Scripts\python.exe -m server_monitor pair --server https://dashboard.anda --code XXXX-XXXX-XXXX
+```
+```powershell
+.\.venv\Scripts\python.exe -m server_monitor run
+```
+
+Website demo berjalan di http://127.0.0.1:8080 dengan WAF, rate limit, honeytoken, dan log.
+**WAF ini edukatif** — bukan pengganti WAF produksi (mis. ModSecurity/Cloudflare).
+**IP address hanyalah indikator teknis, bukan bukti identitas pelaku.**
+
+## Simulator aman
+
+```powershell
+.\.venv\Scripts\python.exe simulator\ransomware_behavior_simulator.py --init C:\path\folder_kosong
+```
+```powershell
+.\.venv\Scripts\python.exe simulator\ransomware_behavior_simulator.py --run --sandbox C:\path\folder_kosong
+```
+```powershell
+.\.venv\Scripts\python.exe simulator\ransomware_behavior_simulator.py --restore --sandbox C:\path\folder_kosong
+```
+
+Hanya folder dengan file penanda `.rdf_sandbox` yang diterima, dan hanya file `dummy_document_N.txt`.
+
+## Tes
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+```
+
+Hasil terakhir (5 Des 2026): **102 passed, 1 skipped**. Tes yang di-skip adalah migrasi PostgreSQL —
+jalan otomatis bila `TEST_DATABASE_URL` diisi di `.env` (nama database wajib berakhiran `_test`;
+tes ini membuat & menghapus tabel di database tes tersebut saja).
+
+## Backup
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\backup_db.ps1
+```
+
+Menghasilkan `backups\*.dump` + file SHA-256. Folder bukti (`EVIDENCE_STORAGE_DIR`) juga harus di-backup.
+
+## Dokumentasi lain
+
+- [docs/AUDIT_REPORT_PHASE1.md](docs/AUDIT_REPORT_PHASE1.md) — audit project asli
+- [docs/PHASE_LOG.md](docs/PHASE_LOG.md) — log pengerjaan per fase, hasil tes, keterbatasan
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — arsitektur & keamanan
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — persiapan cloud
+
+## Etika & batasan
+
+- Jangan memasang agent/monitor di perangkat atau server orang lain tanpa izin.
+- Informasi jaringan (IP, ASN, negara) bukan bukti identitas; atribusi butuh proses hukum.
+- Bukti digital disimpan di direktori privat (tidak pernah dilayani sebagai file statis) dan
+  setiap akses dicatat (chain of custody).
