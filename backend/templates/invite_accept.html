@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Aktivasi Akun{% endblock %}
+{% block auth %}
+<div class="auth">
+  <div class="card">
+    <div class="brand"><div class="brand-mark">RD</div><div>Ransomware Defense &amp; Digital Forensics</div></div>
+    {% if problem %}
+      <h1>Undangan tidak bisa digunakan</h1>
+      <p class="dim">
+        {% if problem == 'expired' %}Undangan ini sudah kedaluwarsa.
+        {% elif problem == 'revoked' %}Undangan ini sudah dibatalkan oleh Admin.
+        {% elif problem == 'accepted' %}Undangan ini sudah dipakai.
+        {% else %}Tautan undangan tidak valid.{% endif %}
+        Hubungi Admin untuk meminta undangan baru.
+      </p>
+      <a class="btn secondary" href="{{ url_for('web.login') }}">Ke halaman login</a>
+    {% else %}
+      <h1>Aktivasi akun</h1>
+      <p class="dim">Undangan untuk <b>{{ inv.email }}</b> (role: {{ inv.role }}).</p>
+      {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="full_name">Nama lengkap</label><input id="full_name" name="full_name" maxlength="120" required></div>
+        <div class="field"><label for="password">Password baru (min. {{ min_len }} karakter, huruf &amp; angka)</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="{{ min_len }}" required></div>
+        <div class="field"><label for="password_confirm">Ulangi password</label><input id="password_confirm" name="password_confirm" type="password" autocomplete="new-password" required></div>
+        <button class="btn w-full" type="submit">Aktifkan akun</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Kode Aktivasi{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ 'Perangkat dibuat' if new else 'Kode aktivasi baru' }}: {{ device.name }}</h1></div>
+<section class="card">
+  <h2>Kode aktivasi sekali pakai</h2>
+  <div class="secret-box"><code id="code">{{ code }}</code><button class="btn secondary small" type="button" data-copy="#code">Salin</button></div>
+  <p class="notice">Kode ini hanya ditampilkan sekali, berlaku sampai {{ device.pairing_expires_at.strftime('%Y-%m-%d %H:%M') }} UTC, dan hangus setelah dipakai. Jangan bagikan ke orang lain.</p>
+  <h2>Langkah di perangkat</h2>
+  {% if device.device_type == 'server' %}
+  <pre class="json">python -m server_monitor pair --server {{ request.host_url.rstrip('/') }} --code {{ code }}
+python -m server_monitor run</pre>
+  {% else %}
+  <pre class="json">python -m agent pair --server {{ request.host_url.rstrip('/') }} --code {{ code }}
+python -m agent run</pre>
+  {% endif %}
+  <p><a class="btn" href="{{ url_for('web.device_detail', device_id=device.id) }}">Ke halaman perangkat</a></p>
+</section>
+{% endblock %}

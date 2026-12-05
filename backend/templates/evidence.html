@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import st, ts, pager with context %}
+{% block title %}Bukti Digital{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Bukti Digital</h1>
+<div class="dim">Disimpan di storage privat. Setiap akses tercatat (chain of custody).</div></div></div>
+<section class="card">
+  <div class="table-wrap"><table>
+    <thead><tr><th>File</th><th>Perangkat</th><th>Sumber</th><th>SHA-256</th><th>Ukuran</th><th>Dikumpulkan</th><th>Verifikasi terakhir</th></tr></thead>
+    <tbody>
+    {% for ev in items %}
+      <tr>
+        <td><a href="{{ url_for('web.evidence_detail', evidence_id=ev.id) }}">{{ ev.original_filename }}</a></td>
+        <td>{{ ev.device.name }}</td><td>{{ ev.source }}</td>
+        <td><code>{{ ev.sha256[:16] }}…</code></td><td>{{ ev.size_bytes }} B</td><td>{{ ts(ev.collected_at) }}</td>
+        <td>{% if ev.last_verification_ok %}{{ st('ok', 'cocok') }}{% elif ev.last_verification_ok is sameas false %}{{ st('fail', 'tidak cocok') }}{% else %}-{% endif %}</td>
+      </tr>
+    {% else %}<tr><td colspan="7" class="dim">Belum ada bukti. Bukti dapat diunggah dari halaman insiden atau dikirim otomatis oleh agent.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {{ pager(pg) }}
+</section>
+{% endblock %}

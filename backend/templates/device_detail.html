@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_macros.html" import st, ts, device_status, events_table, incidents_table with context %}
+{% block title %}{{ d.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ d.name }}</h1><div class="dim">Device ID <code>{{ d.id }}</code></div></div>
+  <div class="btn-row">
+    {% if d.monitoring_status != 'disabled' %}
+    <form method="post" action="{{ url_for('web.device_pairing_code', device_id=d.id) }}" class="inline"
+          data-confirm="Buat kode aktivasi baru? Saat dipakai, credential lama perangkat ini akan dicabut.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn secondary" type="submit">Kode aktivasi baru</button></form>
+    {% endif %}
+    {% if d.credential_status == 'active' %}
+    <form method="post" action="{{ url_for('web.device_revoke', device_id=d.id) }}" class="inline"
+          data-confirm="Cabut credential? Agent di perangkat ini tidak bisa lagi mengirim data sampai dipasangkan ulang.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger" type="submit">Cabut credential</button></form>
+    {% endif %}
+    {% if current_user.is_admin %}
+    <form method="post" action="{{ url_for('web.device_toggle', device_id=d.id, action='enable' if d.monitoring_status == 'disabled' else 'disable') }}" class="inline"
+          data-confirm="{{ 'Aktifkan' if d.monitoring_status == 'disabled' else 'Nonaktifkan' }} perangkat ini?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn {{ 'secondary' if d.monitoring_status == 'disabled' else 'danger' }}" type="submit">{{ 'Aktifkan perangkat' if d.monitoring_status == 'disabled' else 'Nonaktifkan perangkat' }}</button></form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <section class="card">
+    <h2>Informasi perangkat</h2>
+    <dl class="kv">
+      <dt>Status</dt><dd>{{ device_status(d) }} {{ st(d.monitoring_status) }}</dd>
+      <dt>Credential</dt><dd>{{ st(d.credential_status) }}</dd>
+      <dt>Tipe</dt><dd>{{ d.device_type }}</dd>
+      <dt>Pemilik</dt><dd>{{ d.owner.full_name }} ({{ d.owner.email }})</dd>
+      <dt>Versi agent</dt><dd>{{ d.agent_version or '-' }}</dd>
+      <dt>Hostname</dt><dd>{{ d.hostname or '-' }}</dd>
+      <dt>Sistem operasi</dt><dd>{{ d.os_info or '-' }}</dd>
+      <dt>Terakhir terlihat</dt><dd>{{ ts(d.last_seen_at) }}</dd>
+      <dt>Didaftarkan</dt><dd>{{ ts(d.created_at) }}</dd>
+      {% if d.pairing_code_hash %}<dt>Pairing</dt><dd>{{ st('pending', 'menunggu aktivasi') }} sampai {{ ts(d.pairing_expires_at) }}</dd>{% endif %}
+    </dl>
+  </section>
+  <section class="card">
+    <h2>Kesehatan agent</h2>
+    {% if d.last_health %}
+    <dl class="kv">
+      {% for k, v in d.last_health.items() %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}
+    </dl>
+    {% else %}<p class="dim">Belum ada laporan heartbeat.</p>{% endif %}
+    <h2>Riwayat credential</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Agent ID</th><th>Dibuat</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for a in agents %}
+        <tr><td><code>{{ a.id|string|truncate(13, True, '…') }}</code></td><td>{{ ts(a.created_at) }}</td>
+            <td>{% if a.revoked_at %}{{ st('revoked') }} <span class="dim">{{ a.revoked_reason }}</span>{% else %}{{ st('active') }}{% endif %}</td></tr>
+      {% else %}<tr><td colspan="3" class="dim">Belum pernah dipasangkan.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</div>
+
+<section class="card"><h2>Insiden</h2>{{ incidents_table(incidents) }}</section>
+<section class="card"><h2>Event terbaru</h2>{{ events_table(events, show_device=False) }}
+  <p><a href="{{ url_for('web.events', device_id=d.id) }}">Semua event perangkat ini &rarr;</a></p></section>
+{% endblock %}

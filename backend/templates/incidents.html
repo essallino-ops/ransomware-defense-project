@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import incidents_table, pager with context %}
+{% block title %}Insiden{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ 'Insiden' if current_user.is_admin else 'Insiden Saya' }}</h1></div>
+<section class="card">
+  <form method="get" class="form-row">
+    <div class="field"><label for="status">Status</label>
+      <select id="status" name="status"><option value="">Semua</option>
+        {% for s in INCIDENT_STATUSES %}<option value="{{ s }}" {{ 'selected' if status == s }}>{{ s }}</option>{% endfor %}</select></div>
+    <div class="field"><button class="btn secondary" type="submit">Filter</button></div>
+  </form>
+  {{ incidents_table(incidents) }}
+  {{ pager(pg) }}
+</section>
+{% if devices %}
+<section class="card">
+  <h2>Buat insiden manual</h2>
+  <form method="post" action="{{ url_for('web.incidents_create') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-row">
+      <div class="field"><label for="title">Judul</label><input id="title" name="title" maxlength="200" required></div>
+      <div class="field"><label for="device">Perangkat</label><select id="device" name="device_id">{% for d in devices %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="severity">Severity</label><select id="severity" name="severity">{% for s in SEVERITIES %}<option {{ 'selected' if s == 'medium' }}>{{ s }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="field"><label for="summary">Ringkasan</label><textarea id="summary" name="summary" maxlength="5000"></textarea></div>
+    <button class="btn" type="submit">Buat insiden</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

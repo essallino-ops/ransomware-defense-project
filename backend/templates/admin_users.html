@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "_macros.html" import st, ts with context %}
+{% block title %}Pengguna &amp; Undangan{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Pengguna &amp; Undangan</h1><div class="dim">Registrasi hanya melalui undangan. Tidak ada pendaftaran publik.</div></div></div>
+
+<section class="card">
+  <h2>Undang pengguna</h2>
+  <form method="post" action="{{ url_for('web.admin_invite') }}" class="form-row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" required></div>
+    <div class="field"><label for="role">Role</label><select id="role" name="role"><option value="user">user</option><option value="admin">admin</option></select></div>
+    <div class="field"><button class="btn" type="submit">Buat undangan</button></div>
+  </form>
+  <p class="notice">Sistem tidak mengirim email otomatis. Tautan undangan ditampilkan sekali untuk Anda kirimkan sendiri. Tautan berlaku 72 jam dan hanya bisa dipakai sekali.</p>
+</section>
+
+<section class="card">
+  <h2>Pengguna</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Nama / Email</th><th>Role</th><th>Status</th><th>Perangkat</th><th>Login terakhir</th><th>Aksi</th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr>
+        <td>{{ u.full_name }}<div class="dim">{{ u.email }}</div></td>
+        <td>
+          {% if u.id != current_user.id %}
+          <form method="post" action="{{ url_for('web.admin_user_update', user_id=u.id) }}" class="form-row">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="role">
+            <select name="role" aria-label="Role">{% for r in ROLES %}<option {{ 'selected' if u.role == r }}>{{ r }}</option>{% endfor %}</select>
+            <button class="btn secondary small" type="submit">Ubah</button>
+          </form>
+          {% else %}{{ u.role }} <span class="dim">(Anda)</span>{% endif %}
+        </td>
+        <td>{{ st('active' if u.is_active else 'disabled', 'aktif' if u.is_active else 'nonaktif') }}</td>
+        <td>{{ device_counts.get(u.id, 0) }}</td>
+        <td>{{ ts(u.last_login_at) }}</td>
+        <td class="btn-row">
+          {% if u.id != current_user.id %}
+          <form method="post" action="{{ url_for('web.admin_user_update', user_id=u.id) }}" class="inline"
+                data-confirm="{{ 'Nonaktifkan akun ini? Semua sesinya akan dicabut.' if u.is_active else 'Aktifkan kembali akun ini?' }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="{{ 'deactivate' if u.is_active else 'activate' }}">
+            <button class="btn small {{ 'danger' if u.is_active else 'secondary' }}" type="submit">{{ 'Nonaktifkan' if u.is_active else 'Aktifkan' }}</button></form>
+          <form method="post" action="{{ url_for('web.admin_user_update', user_id=u.id) }}" class="inline" data-confirm="Cabut semua sesi login pengguna ini?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="revoke_sessions">
+            <button class="btn secondary small" type="submit">Cabut sesi</button></form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card">
+  <h2>Undangan</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Email</th><th>Role</th><th>Status</th><th>Dibuat</th><th>Kedaluwarsa</th><th>Aksi</th></tr></thead>
+    <tbody>
+    {% for i in invitations %}
+      <tr><td>{{ i.email }}</td><td>{{ i.role }}</td><td>{{ st(i.status) }}</td><td>{{ ts(i.created_at) }}</td><td>{{ ts(i.expires_at) }}</td>
+        <td>{% if i.status == 'pending' %}
+          <form method="post" action="{{ url_for('web.admin_invite_revoke', inv_id=i.id) }}" class="inline" data-confirm="Batalkan undangan ini?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger small" type="submit">Batalkan</button></form>
+        {% endif %}</td></tr>
+    {% else %}<tr><td colspan="6" class="dim">Belum ada undangan.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

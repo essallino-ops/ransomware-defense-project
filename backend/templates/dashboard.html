@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_macros.html" import sev, st, ts, device_status, events_table, incidents_table with context %}
+{% block title %}{{ 'Admin Dashboard' if current_user.is_admin else 'Dashboard Saya' }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ 'Admin Dashboard' if current_user.is_admin else 'Dashboard Saya' }}</h1>
+    <div class="dim">Halo, {{ current_user.full_name }}. Statistik diperbarui otomatis setiap 30 detik <span id="stats-updated"></span></div>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="{{ url_for('web.devices') }}">+ Tambah perangkat</a>
+    {% if current_user.is_admin %}<a class="btn secondary" href="{{ url_for('web.admin_users') }}">Undang pengguna</a>{% endif %}
+  </div>
+</div>
+
+<section class="stats">
+  {% if current_user.is_admin %}
+  <div class="stat"><b data-stat="total_users">{{ stats.total_users }}</b><span>Total Pengguna</span></div>
+  {% endif %}
+  <div class="stat"><b data-stat="total_devices">{{ stats.total_devices }}</b><span>{{ 'Total Perangkat' if current_user.is_admin else 'Perangkat Saya' }}</span></div>
+  <div class="stat good"><b data-stat="online_devices">{{ stats.online_devices }}</b><span>Perangkat Online</span></div>
+  <div class="stat"><b data-stat="offline_devices">{{ stats.offline_devices }}</b><span>Offline / belum terhubung</span></div>
+  <div class="stat"><b data-stat="security_events">{{ stats.security_events }}</b><span>Security Events ({{ stats.events_24h }} / 24 jam)</span></div>
+  <div class="stat danger"><b data-stat="critical_incidents">{{ stats.critical_incidents }}</b><span>Insiden Kritis Aktif</span></div>
+  <div class="stat"><b data-stat="open_incidents">{{ stats.open_incidents }}</b><span>Insiden Aktif</span></div>
+  {% if current_user.is_admin %}
+  <div class="stat"><b data-stat="pending_invitations">{{ stats.pending_invitations }}</b><span>Undangan Pending</span></div>
+  {% endif %}
+</section>
+
+<div class="grid grid-2">
+  <section class="card">
+    <h2>Insiden aktif</h2>
+    {{ incidents_table(incidents) }}
+  </section>
+  <section class="card">
+    <h2>Status monitoring perangkat</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Perangkat</th><th>Tipe</th><th>Status</th><th>Terakhir terlihat</th></tr></thead>
+      <tbody>
+      {% for d in devices %}
+        <tr>
+          <td><a href="{{ url_for('web.device_detail', device_id=d.id) }}">{{ d.name }}</a>{% if current_user.is_admin %}<div class="dim">{{ d.owner.email }}</div>{% endif %}</td>
+          <td>{{ d.device_type }}</td>
+          <td>{{ device_status(d) }}</td>
+          <td>{{ ts(d.last_seen_at) }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="dim">Belum ada perangkat. <a href="{{ url_for('web.devices') }}">Tambahkan perangkat pertama.</a></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Security events terbaru</h2>
+  {{ events_table(events) }}
+  <p><a href="{{ url_for('web.events') }}">Lihat semua event &rarr;</a></p>
+</section>
+
+{% if current_user.is_admin %}
+<section class="card">
+  <h2>Aktivitas terbaru (audit)</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Waktu</th><th>Aktor</th><th>Aksi</th><th>Target</th></tr></thead>
+    <tbody>
+    {% for a in activity %}
+      <tr><td>{{ ts(a.at) }}</td><td>{{ a.actor.email if a.actor else ('agent' if a.actor_agent_id else 'sistem') }}</td><td><code>{{ a.action }}</code></td><td class="dim">{{ a.target_type or '' }}</td></tr>
+    {% else %}
+      <tr><td colspan="4" class="dim">Belum ada aktivitas.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p><a href="{{ url_for('web.admin_audit') }}">Buka audit log &rarr;</a></p>
+</section>
+{% endif %}
+{% endblock %}

@@ -25,3 +25,4 @@ agent_data/
 .DS_Store
 Thumbs.db
 .vscode/
+data/DEV_CREDENTIALS.txt

@@ -1,0 +1,64 @@
+{% macro sev(s) %}<span class="badge sev-{{ s }}">{{ s }}</span>{% endmacro %}
+
+{% macro st(s, label=None) %}<span class="badge st-{{ s }}">{{ label or s }}</span>{% endmacro %}
+
+{% macro ts(dt) -%}
+{%- if dt -%}<time datetime="{{ dt.isoformat() }}{% if not dt.tzinfo %}+00:00{% endif %}">{{ dt.strftime('%Y-%m-%d %H:%M:%S') }} UTC</time>{%- else -%}<span class="dim">-</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro device_status(d) -%}
+{%- if d.monitoring_status == 'disabled' -%}{{ st('disabled') }}
+{%- elif d.is_online(offline_after) -%}{{ st('online') }}
+{%- elif d.last_seen_at -%}{{ st('offline') }}
+{%- else -%}{{ st('pending', 'belum terhubung') }}{%- endif -%}
+{%- endmacro %}
+
+{% macro pager(pg) %}
+{% if pg.pages > 1 %}
+<div class="pager">
+  {% set args = request.args.to_dict() %}
+  {% if pg.page > 1 %}{% set _ = args.update({'page': pg.page - 1}) %}<a class="btn secondary small" href="?{{ args | urlencode }}">&larr; Sebelumnya</a>{% endif %}
+  <span class="dim">Halaman {{ pg.page }} / {{ pg.pages }} ({{ pg.total }} data)</span>
+  {% if pg.page < pg.pages %}{% set _ = args.update({'page': pg.page + 1}) %}<a class="btn secondary small" href="?{{ args | urlencode }}">Berikutnya &rarr;</a>{% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro events_table(events, show_device=True) %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Waktu</th>{% if show_device %}<th>Perangkat</th>{% endif %}<th>Severity</th><th>Tipe</th><th>Pesan</th><th>Insiden</th></tr></thead>
+  <tbody>
+  {% for e in events %}
+    <tr>
+      <td>{{ ts(e.occurred_at) }}</td>
+      {% if show_device %}<td><a href="{{ url_for('web.device_detail', device_id=e.device_id) }}">{{ e.device.name }}</a></td>{% endif %}
+      <td>{{ sev(e.severity) }}</td>
+      <td><a href="{{ url_for('web.event_detail', event_id=e.id) }}"><code>{{ e.event_type }}</code></a></td>
+      <td class="truncate">{{ e.message }}</td>
+      <td>{% if e.incident_id %}<a href="{{ url_for('web.incident_detail', incident_id=e.incident_id) }}">lihat</a>{% else %}<span class="dim">-</span>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="dim">Belum ada event.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endmacro %}
+
+{% macro incidents_table(incidents) %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Dibuat</th><th>Judul</th><th>Perangkat</th><th>Severity</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for i in incidents %}
+    <tr>
+      <td>{{ ts(i.created_at) }}</td>
+      <td><a href="{{ url_for('web.incident_detail', incident_id=i.id) }}">{{ i.title }}</a></td>
+      <td>{{ i.device.name }}</td>
+      <td>{{ sev(i.severity) }}</td>
+      <td>{{ st(i.status) }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="dim">Tidak ada insiden.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endmacro %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import sev, ts with context %}
+{% block title %}Event {{ e.event_type }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Event: <code>{{ e.event_type }}</code></h1><div class="dim">{{ e.message }}</div></div></div>
+<div class="grid grid-2">
+<section class="card">
+  <h2>Detail</h2>
+  <dl class="kv">
+    <dt>Severity</dt><dd>{{ sev(e.severity) }}</dd>
+    <dt>Sumber</dt><dd>{{ e.source }}</dd>
+    <dt>Perangkat</dt><dd><a href="{{ url_for('web.device_detail', device_id=e.device_id) }}">{{ e.device.name }}</a></dd>
+    <dt>Waktu kejadian</dt><dd>{{ ts(e.occurred_at) }}</dd>
+    <dt>Diterima server</dt><dd>{{ ts(e.received_at) }}</dd>
+    <dt>Event UID</dt><dd><code>{{ e.event_uid }}</code></dd>
+    {% if e.file_path %}<dt>File</dt><dd><code>{{ e.file_path }}</code></dd>{% endif %}
+    {% if e.sha256 %}<dt>SHA-256</dt><dd><code>{{ e.sha256 }}</code></dd>{% endif %}
+    {% if e.src_ip %}<dt>IP sumber</dt><dd><code>{{ e.src_ip }}</code> <span class="dim">(indikator teknis, bukan bukti identitas pelaku)</span></dd>{% endif %}
+    <dt>Insiden</dt><dd>{% if e.incident_id %}<a href="{{ url_for('web.incident_detail', incident_id=e.incident_id) }}">{{ e.incident.title }}</a>{% else %}-{% endif %}</dd>
+  </dl>
+</section>
+<section class="card">
+  <h2>Data teknis</h2>
+  <pre class="json">{{ e.details | tojson(indent=2) }}</pre>
+  <h2>Bukti terkait</h2>
+  {% for ev in evidence %}<div><a href="{{ url_for('web.evidence_detail', evidence_id=ev.id) }}">{{ ev.original_filename }}</a> <code class="dim">{{ ev.sha256[:16] }}…</code></div>
+  {% else %}<p class="dim">Tidak ada bukti terkait.</p>{% endfor %}
+</section>
+</div>
+{% endblock %}

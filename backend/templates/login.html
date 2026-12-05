@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+{% block auth %}
+<div class="auth">
+  <div class="card">
+    <div class="brand"><div class="brand-mark">RD</div><div>Ransomware Defense &amp; Digital Forensics</div></div>
+    <h1>Masuk</h1>
+    <p class="dim">Akses hanya untuk pengguna yang diundang Admin.</p>
+    {% with msgs = get_flashed_messages(with_categories=true) %}
+      {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+    {% endwith %}
+    {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required autofocus></div>
+      <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+      <button class="btn w-full" type="submit">Masuk</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

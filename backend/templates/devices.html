@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_macros.html" import st, ts, device_status, pager with context %}
+{% block title %}Perangkat{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ 'Semua Perangkat' if current_user.is_admin else 'Perangkat Saya' }}</h1>
+<div class="dim">Setiap perangkat punya credential unik. Device ID saja tidak bisa dipakai untuk autentikasi.</div></div></div>
+
+<section class="card">
+  <h2>Tambah perangkat</h2>
+  <form method="post" action="{{ url_for('web.devices_create') }}" class="form-row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label for="name">Nama perangkat</label><input id="name" name="name" maxlength="100" placeholder="Laptop Windows" required></div>
+    <div class="field"><label for="device_type">Tipe</label>
+      <select id="device_type" name="device_type">
+        <option value="windows">Windows (Agent)</option>
+        <option value="server">Server website (Server Monitor)</option>
+        <option value="other">Lainnya</option>
+      </select></div>
+    {% if current_user.is_admin %}
+    <div class="field"><label for="owner_id">Pemilik</label>
+      <select id="owner_id" name="owner_id">
+        {% for u in owners %}<option value="{{ u.id }}" {{ 'selected' if u.id == current_user.id }}>{{ u.email }}</option>{% endfor %}
+      </select></div>
+    {% endif %}
+    <div class="field"><button class="btn" type="submit">Buat &amp; dapatkan kode aktivasi</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="table-wrap"><table>
+    <thead><tr><th>Nama</th>{% if current_user.is_admin %}<th>Pemilik</th>{% endif %}<th>Tipe</th><th>Status</th><th>Credential</th><th>Versi agent</th><th>Terakhir terlihat</th></tr></thead>
+    <tbody>
+    {% for d in devices %}
+      <tr>
+        <td><a href="{{ url_for('web.device_detail', device_id=d.id) }}">{{ d.name }}</a></td>
+        {% if current_user.is_admin %}<td>{{ d.owner.email }}</td>{% endif %}
+        <td>{{ d.device_type }}</td>
+        <td>{{ device_status(d) }}</td>
+        <td>{{ st(d.credential_status) }}</td>
+        <td>{{ d.agent_version or '-' }}</td>
+        <td>{{ ts(d.last_seen_at) }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="dim">Belum ada perangkat.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {{ pager(pg) }}
+</section>
+{% endblock %}

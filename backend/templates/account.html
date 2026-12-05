@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Pengaturan Akun{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Pengaturan Akun</h1></div>
+<div class="grid grid-2">
+<section class="card">
+  <h2>Ubah password</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label for="cp">Password saat ini</label><input id="cp" name="current_password" type="password" autocomplete="current-password" required></div>
+    <div class="field"><label for="np">Password baru (min. {{ min_len }} karakter)</label><input id="np" name="new_password" type="password" autocomplete="new-password" minlength="{{ min_len }}" required></div>
+    <div class="field"><label for="np2">Ulangi password baru</label><input id="np2" name="new_password_confirm" type="password" autocomplete="new-password" required></div>
+    <button class="btn" type="submit">Simpan password</button>
+  </form>
+</section>
+<section class="card">
+  <h2>Sesi</h2>
+  <p class="dim">Keluar dari semua browser/perangkat yang sedang login dengan akun ini.</p>
+  <form method="post" action="{{ url_for('web.logout_everywhere') }}" data-confirm="Keluar dari semua sesi?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger" type="submit">Logout dari semua sesi</button></form>
+</section>
+</div>
+{% endblock %}

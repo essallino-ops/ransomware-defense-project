@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_macros.html" import sev, st, ts, events_table with context %}
+{% block title %}Insiden{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ inc.title }}</h1>
+  <div>{{ sev(inc.severity) }} {{ st(inc.status) }} <span class="dim">· {{ 'otomatis' if not inc.created_by_id else 'manual' }} · kategori {{ inc.category }}</span></div></div></div>
+
+<div class="grid grid-2">
+  <section class="card">
+    <h2>Ringkasan</h2>
+    <dl class="kv">
+      <dt>Perangkat</dt><dd><a href="{{ url_for('web.device_detail', device_id=inc.device_id) }}">{{ inc.device.name }}</a></dd>
+      <dt>Dibuat</dt><dd>{{ ts(inc.created_at) }}</dd>
+      <dt>Event terakhir</dt><dd>{{ ts(inc.last_event_at) }}</dd>
+      <dt>Diselesaikan</dt><dd>{{ ts(inc.resolved_at) }}</dd>
+      <dt>Keterangan</dt><dd>{{ inc.summary or '-' }}</dd>
+    </dl>
+  </section>
+  <section class="card">
+    <h2>Tindak lanjut</h2>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-row">
+        <div class="field"><label for="status">Status</label><select id="status" name="status">{% for s in INCIDENT_STATUSES %}<option {{ 'selected' if inc.status == s }}>{{ s }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="severity">Severity</label><select id="severity" name="severity">{% for s in SEVERITIES %}<option {{ 'selected' if inc.severity == s }}>{{ s }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="field"><label for="note">Catatan investigasi</label><textarea id="note" name="note" maxlength="5000"></textarea></div>
+      <button class="btn" type="submit">Simpan</button>
+    </form>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Catatan</h2>
+  {% for n in inc.notes %}
+    <div class="card"><div class="dim">{{ n.author.email if n.author else 'sistem' }} · {{ ts(n.created_at) }}</div><div>{{ n.body }}</div></div>
+  {% else %}<p class="dim">Belum ada catatan.</p>{% endfor %}
+</section>
+
+<section class="card">
+  <h2>Bukti digital</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>File</th><th>SHA-256</th><th>Ukuran</th><th>Dikumpulkan</th><th>Integritas</th></tr></thead>
+    <tbody>
+    {% for ev in evidence %}
+      <tr><td><a href="{{ url_for('web.evidence_detail', evidence_id=ev.id) }}">{{ ev.original_filename }}</a></td>
+          <td><code>{{ ev.sha256[:16] }}…</code></td><td>{{ ev.size_bytes }} B</td><td>{{ ts(ev.collected_at) }}</td>
+          <td>{% if ev.last_verification_ok %}{{ st('ok', 'cocok') }}{% elif ev.last_verification_ok is sameas false %}{{ st('fail', 'tidak cocok') }}{% else %}-{% endif %}</td></tr>
+    {% else %}<tr><td colspan="5" class="dim">Belum ada bukti.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <h2>Unggah bukti</h2>
+  <form method="post" action="{{ url_for('web.evidence_upload') }}" enctype="multipart/form-data" class="form-row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="incident_id" value="{{ inc.id }}">
+    <div class="field"><label for="file">File</label><input id="file" name="file" type="file" required></div>
+    <div class="field"><label for="description">Deskripsi</label><input id="description" name="description" maxlength="1000"></div>
+    <div class="field"><button class="btn secondary" type="submit">Unggah &amp; hitung SHA-256</button></div>
+  </form>
+</section>
+
+<section class="card"><h2>Event terkait ({{ events|length }})</h2>{{ events_table(events) }}</section>
+{% endblock %}

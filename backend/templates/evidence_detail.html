@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import st, ts with context %}
+{% block title %}Bukti {{ ev.original_filename }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ ev.original_filename }}</h1><div class="dim">Evidence ID <code>{{ ev.id }}</code></div></div>
+  <div class="btn-row">
+    <form method="post" action="{{ url_for('web.evidence_verify', evidence_id=ev.id) }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn" type="submit">Verifikasi SHA-256 sekarang</button></form>
+    <a class="btn secondary" href="{{ url_for('api_v1.evidence_download', evidence_id=ev.id) }}">Unduh (tercatat)</a>
+  </div>
+</div>
+<div class="grid grid-2">
+  <section class="card">
+    <h2>Metadata &amp; integritas</h2>
+    <dl class="kv">
+      <dt>SHA-256</dt><dd><code id="sha">{{ ev.sha256 }}</code> <button class="btn secondary small" type="button" data-copy="#sha">Salin</button></dd>
+      <dt>Ukuran</dt><dd>{{ ev.size_bytes }} byte</dd>
+      <dt>Tipe konten</dt><dd>{{ ev.content_type or '-' }}</dd>
+      <dt>Sumber</dt><dd>{{ ev.source }}</dd>
+      <dt>Perangkat</dt><dd><a href="{{ url_for('web.device_detail', device_id=ev.device_id) }}">{{ ev.device.name }}</a></dd>
+      <dt>Event</dt><dd>{% if ev.event_id %}<a href="{{ url_for('web.event_detail', event_id=ev.event_id) }}">{{ ev.event.event_type }}</a>{% else %}-{% endif %}</dd>
+      <dt>Insiden</dt><dd>{% if ev.incident_id %}<a href="{{ url_for('web.incident_detail', incident_id=ev.incident_id) }}">{{ ev.incident.title }}</a>{% else %}-{% endif %}</dd>
+      <dt>Dikumpulkan</dt><dd>{{ ts(ev.collected_at) }} oleh {{ ev.collected_by_user.email if ev.collected_by_user else ('agent' if ev.collected_by_agent_id else '-') }}</dd>
+      <dt>Verifikasi terakhir</dt><dd>{{ ts(ev.last_verified_at) }} {% if ev.last_verification_ok %}{{ st('ok', 'cocok') }}{% elif ev.last_verification_ok is sameas false %}{{ st('fail', 'TIDAK COCOK') }}{% endif %}</dd>
+      <dt>Storage</dt><dd class="dim">privat (tidak dapat diakses langsung lewat URL publik)</dd>
+    </dl>
+    <h2>Metadata pengumpulan</h2>
+    <pre class="json">{{ ev.collection_metadata | tojson(indent=2) }}</pre>
+  </section>
+  <section class="card">
+    <h2>Riwayat akses (chain of custody)</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Waktu</th><th>Aksi</th><th>Oleh</th><th>Hasil</th></tr></thead>
+      <tbody>
+      {% for a in history %}
+        <tr><td>{{ ts(a.at) }}</td><td>{{ a.action }}</td><td>{{ a.user.email if a.user else ('agent' if a.agent_id else '-') }}</td><td>{{ a.result or '' }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</div>
+{% endblock %}

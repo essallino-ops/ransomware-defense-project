@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macros.html" import events_table, pager with context %}
+{% block title %}Security Events{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ 'Security Events' if current_user.is_admin else 'Security Events Saya' }}</h1></div>
+<section class="card">
+  <form method="get" class="form-row">
+    <div class="field"><label for="severity">Severity</label>
+      <select id="severity" name="severity"><option value="">Semua</option>
+        {% for s in SEVERITIES %}<option value="{{ s }}" {{ 'selected' if f.severity == s }}>{{ s }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="device_id">Perangkat</label>
+      <select id="device_id" name="device_id"><option value="">Semua</option>
+        {% for d in devices %}<option value="{{ d.id }}" {{ 'selected' if f.device_id == d.id|string }}>{{ d.name }}{% if current_user.is_admin %} ({{ d.owner.email }}){% endif %}</option>{% endfor %}</select></div>
+    <div class="field"><label for="event_type">Tipe event</label><input id="event_type" name="event_type" value="{{ f.event_type }}" placeholder="mass_file_change"></div>
+    <div class="field"><button class="btn secondary" type="submit">Filter</button></div>
+  </form>
+  {{ events_table(events) }}
+  {{ pager(pg) }}
+</section>
+{% endblock %}
