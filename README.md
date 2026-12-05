@@ -34,7 +34,24 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 ```
 
-## Menyiapkan database PostgreSQL development (sekali saja)
+## PostgreSQL development di Laragon (yang dipakai di laptop ini)
+
+PostgreSQL 18.4 resmi (ZIP EnterpriseDB) dipasang di `C:\laragon\bin\postgresql\postgresql-18.4`,
+data di `C:\laragon\data\postgresql`, **port 5434**, hanya menerima koneksi dari `localhost`.
+Berjalan sebagai proses biasa (bukan Windows Service). Password superuser `postgres` dan akun demo
+tersimpan di `data\DEV_CREDENTIALS.txt` (tidak masuk Git). `.env` sudah berisi `DATABASE_URL`
+(`rdf_dev`) dan `TEST_DATABASE_URL` (`rdf_test`).
+
+Setelah laptop dinyalakan ulang, jalankan server dulu:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\pg_laragon.ps1 start
+```
+
+Perintah lain: `status`, `stop`. Untuk melihat isi database bisa memakai pgAdmin 4 yang sudah
+terpasang: host `localhost`, port `5434`, user `postgres`.
+
+## Menyiapkan database PostgreSQL development (sekali saja, di server lain)
 
 Jalankan sendiri — script akan meminta password user `postgres` secara tersembunyi
 (password tidak pernah ditampilkan atau dikirim ke chat). Script membuat role `rdf_app`,
@@ -149,9 +166,10 @@ Hanya folder dengan file penanda `.rdf_sandbox` yang diterima, dan hanya file `d
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-Hasil terakhir (5 Des 2026): **102 passed, 1 skipped**. Tes yang di-skip adalah migrasi PostgreSQL —
-jalan otomatis bila `TEST_DATABASE_URL` diisi di `.env` (nama database wajib berakhiran `_test`;
-tes ini membuat & menghapus tabel di database tes tersebut saja).
+Hasil terakhir (5 Des 2026, terhadap PostgreSQL 18.4 `rdf_test`): **103 passed, 0 skipped**.
+Tes memakai `TEST_DATABASE_URL` dari `.env`; nama database wajib berakhiran `_test` karena tes
+membuat & menghapus tabel di database tes tersebut saja (`rdf_dev` tidak disentuh).
+Tanpa `.env`, tes berjalan di SQLite memori (102 passed, 1 skipped).
 
 ## Backup
 

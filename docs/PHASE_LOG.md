@@ -76,6 +76,22 @@ Semua angka tes di bawah adalah hasil **nyata** dari `pytest` yang dijalankan.
 - **Cara menjalankan:** README bagian PostgreSQL.
 - **Keterbatasan:** lihat bagian akhir.
 
+## Phase 14 — PostgreSQL nyata di Laragon (5 Des 2026)
+
+- **Tujuan:** menjalankan migrasi dan seluruh tes terhadap PostgreSQL sungguhan.
+- **Kendala:** password superuser PostgreSQL 18 (port 5432) dan 19 (port 5433) yang sudah ada tidak
+  diketahui (3× ditolak). Atas persetujuan pemilik, dipasang server terpisah di Laragon.
+- **Langkah:** unduh ZIP resmi `postgresql-18.4-1-windows-x64-binaries.zip` dari get.enterprisedb.com
+  (337.444.127 byte, SHA-256 `7EFFE34C…F140787858`); salin `bin/lib/share/include` ke
+  `C:\laragon\bin\postgresql\postgresql-18.4`; `initdb` (scram-sha-256, UTF8) ke
+  `C:\laragon\data\postgresql`; port 5434, `listen_addresses = 'localhost'`. Password superuser acak,
+  hanya tersimpan di `data/DEV_CREDENTIALS.txt`. Server PostgreSQL 18/19 yang lama **tidak disentuh**.
+- **Setup project:** `scripts/setup_dev_db.ps1 -Port 5434` → role `rdf_app`, database `rdf_dev`, `rdf_test`, `.env`.
+- **Migrasi:** `flask db upgrade` ke `rdf_dev` → 10 tabel + `alembic_version` terbentuk. Data demo di-seed.
+- **File baru:** `scripts/pg_laragon.ps1` (start/stop/status), diuji stop → start berhasil.
+- **Hasil tes:** `103 passed in 48.64s` (0 skipped) terhadap `rdf_test`.
+- **Keterbatasan:** server ini bukan Windows Service — harus dijalankan `pg_laragon.ps1 start` setelah restart.
+
 ## Verifikasi di browser (5 Des 2026, dev server lokal, SQLite)
 
 Dilakukan nyata di browser terhadap `http://localhost`:
@@ -94,8 +110,8 @@ Dilakukan nyata di browser terhadap `http://localhost`:
 ## Hasil tes otomatis terakhir
 
 ```
-102 passed, 1 skipped in 32.89s
-SKIPPED tests\test_migrations.py:42: TEST_DATABASE_URL (PostgreSQL) not configured
+PostgreSQL 18.4 (rdf_test):  103 passed in 48.64s
+SQLite (tanpa .env):         102 passed, 1 skipped in 32.89s   (skip = tes migrasi PostgreSQL)
 ```
 
 | File | Jumlah tes |
@@ -105,12 +121,13 @@ SKIPPED tests\test_migrations.py:42: TEST_DATABASE_URL (PostgreSQL) not configur
 | test_evidence.py | 7 |
 | test_agent_offline_sync.py | 23 |
 | test_server_monitor.py | 19 |
-| test_migrations.py | 2 (1 PostgreSQL di-skip) |
+| test_migrations.py | 2 (SQLite + PostgreSQL) |
 
 ## Keterbatasan yang diketahui
 
-- Tes & migrasi terhadap **PostgreSQL belum dijalankan** — menunggu `scripts\setup_dev_db.ps1`
-  dijalankan oleh pemilik (password postgres tidak diminta lewat chat).
+- PostgreSQL development (Laragon, port 5434) bukan Windows Service: jalankan
+  `scripts\pg_laragon.ps1 start` setelah laptop restart. Verifikasi browser di atas dilakukan saat
+  masih memakai SQLite; alur yang sama kini tercakup tes otomatis di PostgreSQL.
 - Row-Level Security PostgreSQL belum diterapkan (isolasi dijamin di aplikasi dan diuji).
 - WAF di server monitor edukatif, bukan perlindungan produksi.
 - Rate limit di memori (per proses) kecuali `RATELIMIT_STORAGE_URI` diarahkan ke Redis.
