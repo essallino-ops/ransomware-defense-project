@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard Keamanan</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="dash-head">
+      <h1>Dashboard Deteksi &amp; Pelacakan Serangan</h1>
+      <a href="/" class="back-link">&larr; kembali ke situs</a>
+    </header>
+
+    <section class="stat-grid">
+      <div class="stat-card">
+        <span class="stat-value">{{ stats.total_requests }}</span>
+        <span class="stat-label">Total Request</span>
+      </div>
+      <div class="stat-card stat-danger">
+        <span class="stat-value">{{ stats.malicious_requests }}</span>
+        <span class="stat-label">Request Diblokir WAF</span>
+      </div>
+      <div class="stat-card stat-warning">
+        <span class="stat-value">{{ stats.honeytoken_hits }}</span>
+        <span class="stat-label">Honeytoken Terpicu</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value">{{ stats.unique_ips }}</span>
+        <span class="stat-label">IP Unik Tercatat</span>
+      </div>
+      <div class="stat-card stat-danger">
+        <span class="stat-value">{{ stats.fim_alerts }}</span>
+        <span class="stat-label">Alert Perubahan File Massal</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>File Integrity Monitor (pola mirip ransomware)</h2>
+      {% if fim_events %}
+      <table>
+        <thead>
+          <tr><th>Waktu</th><th>Jenis Event</th><th>File</th><th>Detail</th></tr>
+        </thead>
+        <tbody>
+          {% for ev in fim_events %}
+          <tr class="{{ 'row-danger' if ev.event_type in ['mass_change_alert', 'suspicious_extension'] else '' }}">
+            <td>{{ ev.timestamp }}</td>
+            <td>{{ ev.event_type }}</td>
+            <td>{{ ev.file_path }}</td>
+            <td>{{ ev.detail }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="empty-note">Belum ada aktivitas file yang terpantau. Jalankan file_integrity_monitor.py lalu simulator untuk mengujinya.</p>
+      {% endif %}
+    </section>
+
+    <section>
+      <h2>Honeytoken Events (akses ke file umpan)</h2>
+      {% if honeytoken_events %}
+      <table>
+        <thead>
+          <tr><th>Waktu</th><th>IP Sumber</th><th>File Umpan</th><th>User-Agent</th></tr>
+        </thead>
+        <tbody>
+          {% for ev in honeytoken_events %}
+          <tr class="row-danger">
+            <td>{{ ev.timestamp }}</td>
+            <td>{{ ev.ip_address }}</td>
+            <td>{{ ev.token_name }}</td>
+            <td class="ua-cell">{{ ev.user_agent }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="empty-note">Belum ada honeytoken yang terpicu.</p>
+      {% endif %}
+    </section>
+
+    <section>
+      <h2>Log Request Terbaru</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Waktu</th><th>IP</th><th>Jaringan (ASN/ISP/Negara)</th>
+            <th>Skor Abuse</th><th>Method</th><th>Path</th><th>Status</th><th>Alasan WAF</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in requests %}
+          <tr class="{{ 'row-danger' if r.flagged_as_malicious else '' }}">
+            <td>{{ r.timestamp }}</td>
+            <td>{{ r.ip_address }}</td>
+            <td>
+              {% if r.enrichment %}
+                {{ r.enrichment.country or '-' }} / {{ r.enrichment.isp or '-' }}
+              {% else %}
+                belum diperkaya
+              {% endif %}
+            </td>
+            <td>
+              {% if r.enrichment and r.enrichment.abuse_score is not none %}
+                {{ r.enrichment.abuse_score }}%
+              {% else %}
+                -
+              {% endif %}
+            </td>
+            <td>{{ r.method }}</td>
+            <td>{{ r.path }}</td>
+            <td>{{ r.status_code }}</td>
+            <td>{{ r.waf_reason or '-' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

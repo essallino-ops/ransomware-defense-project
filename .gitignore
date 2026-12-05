@@ -1,0 +1,27 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Secrets / local config
+.env
+*.env.local
+agent_config.json
+instance/
+
+# Runtime data (never commit logs, databases or evidence)
+data/*.db
+data/*.db-*
+logs/
+evidence_store/
+agent_data/
+*.sqlite3
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
