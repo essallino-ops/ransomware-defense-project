@@ -44,8 +44,15 @@
     <h2>Kesehatan agent</h2>
     {% if d.last_health %}
     <dl class="kv">
-      {% for k, v in d.last_health.items() %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}
+      {% for k, v in d.last_health.items() if v is not mapping %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}
     </dl>
+    {% set section_titles = {'defender': 'Microsoft Defender (dibaca saja)', 'backup': 'Backup berversi'} %}
+    {% for k, v in d.last_health.items() if v is mapping %}
+    <h3>{{ section_titles.get(k, k) }}</h3>
+    <dl class="kv">
+      {% for k2, v2 in v.items() %}<dt>{{ k2 }}</dt><dd>{% if v2 is sameas true %}{{ st('active', 'aktif') }}{% elif v2 is sameas false %}{{ st('revoked', 'tidak aktif') }}{% else %}{{ v2 }}{% endif %}</dd>{% endfor %}
+    </dl>
+    {% endfor %}
     {% else %}<p class="dim">Belum ada laporan heartbeat.</p>{% endif %}
     <h2>Riwayat credential</h2>
     <div class="table-wrap"><table>

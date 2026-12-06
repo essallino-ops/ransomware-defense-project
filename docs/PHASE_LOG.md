@@ -137,6 +137,39 @@ Semua angka tes di bawah adalah hasil **nyata** dari `pytest` yang dijalankan.
 - **Belum diuji dengan Google sungguhan:** butuh OAuth Client milik pemilik project (dibuat sendiri di
   Google Cloud Console; tidak dibuat oleh asisten).
 
+## Phase 17 — Backup, notifikasi, program pelaku, Microsoft Defender (6 Des 2026)
+
+- **Tujuan:** menutup celah "deteksi saja": file bisa dipulihkan, pengguna langsung diberi tahu,
+  ada indikator program pelaku, dan perlindungan Defender ikut terpantau.
+- **Kode baru:** `agent/backup.py` (VersionedBackup: blob SHA-256 + indeks SQLite, restore ke folder
+  baru dengan verifikasi hash, prune kuota/versi/retensi), `agent/notifier.py` (toast WinRT via
+  PowerShell `-EncodedCommand`, fallback MessageBox, throttle), `agent/suspects.py` (ctypes Toolhelp32,
+  GetProcessIoCounters, Restart Manager; read-only), `agent/defender.py` (Get-MpComputerStatus,
+  Get-MpPreference, Get-MpThreatDetection, Get-MpThreat; read-only).
+- **Integrasi:** `Detector` mem-backup versi baik dan memanggil `alert_sink` untuk event kritis;
+  `AgentRuntime.on_critical` → notifikasi + pencarian program (maks. 1x/60 dtk) → event `suspect_process`;
+  thread Defender dan sampler proses; prune backup tiap jam; health heartbeat berisi `backup` & `defender`.
+- **CLI:** `backup-status`, `restore`, `notify-test`, `defender-status`. Konfigurasi baru di `AgentConfig`.
+- **Server:** aturan insiden `suspect_process` (gabung insiden ransomware), `defender_threat_detected`
+  (kategori `malware_detected`, min. medium), `defender_protection_off` (`protection_weakened`, high);
+  halaman perangkat menampilkan bagian "Microsoft Defender (dibaca saja)" dan "Backup berversi".
+- **Tidak ada migrasi database** (event & health memakai kolom yang sudah ada).
+- **Tes:** `tests/test_agent_protection.py` 25 tes. Total PostgreSQL **162 passed**;
+  SQLite **161 passed, 1 skipped**.
+- **Uji nyata di laptop (agent lewat Task Scheduler, sandbox `agent_sandbox`):**
+  1. `notify-test` → toast terkirim (PowerShell exit 0).
+  2. Baseline → 16 file ter-backup; `defender-status` terbaca (RTP aktif, tamper protection aktif,
+     Controlled Folder Access off, 1 deteksi lama yang sengaja tidak dilaporkan ulang).
+  3. Simulator `--run` → notifikasi "Ransomware terdeteksi: banyak file berubah"; event
+     `suspect_process` dengan peringkat #1 `python.exe` (proses simulator; alasan `write_burst`,
+     `new_process`). Program lain (Edge, bash, Claude, postgres) ikut terdaftar sebagai aktivitas tulis
+     lain — inilah sebabnya hasilnya disebut indikator, bukan bukti.
+  4. `restore agent_sandbox` → 16 file ke `agent_data\restored\...`; **SHA-256 ke-15 dokumen sama persis
+     dengan aslinya**; folder sandbox tidak disentuh. Lalu sandbox dipulihkan dengan simulator `--restore`
+     (hash cocok dengan aslinya).
+  5. Heartbeat di server berisi `backup` dan `defender`. Tampilan halaman diuji lewat tes otomatis
+     (asisten tidak login ke dashboard karena tidak memasukkan password).
+
 ## Verifikasi di browser pertama (5 Des 2026, dev server lokal, SQLite)
 
 Dilakukan nyata di browser terhadap `http://localhost`:
@@ -155,8 +188,8 @@ Dilakukan nyata di browser terhadap `http://localhost`:
 ## Hasil tes otomatis terakhir
 
 ```
-PostgreSQL 18.4 (rdf_test):  137 passed in 79.78s
-SQLite (sqlite://):          136 passed, 1 skipped in 31.78s   (skip = tes migrasi khusus PostgreSQL)
+PostgreSQL 18.4 (rdf_test):  162 passed in 63.13s
+SQLite (sqlite://):          161 passed, 1 skipped in 35.87s   (skip = tes migrasi khusus PostgreSQL)
 ```
 
 | File | Jumlah tes |
@@ -171,6 +204,7 @@ SQLite (sqlite://):          136 passed, 1 skipped in 31.78s   (skip = tes migra
 | test_agent_autostart.py | 7 |
 | test_agent_file_sharing.py | 3 |
 | test_google_login.py | 21 |
+| test_agent_protection.py | 25 |
 
 ## Keterbatasan yang diketahui
 
@@ -183,6 +217,12 @@ SQLite (sqlite://):          136 passed, 1 skipped in 31.78s   (skip = tes migra
 - Email undangan tidak dikirim otomatis.
 - Agent berjalan otomatis lewat tugas Task Scheduler per-user (bukan Windows Service): hanya aktif
   setelah user login, bukan saat Windows menyala sebelum login.
+- Backup berversi ada di disk yang sama dengan data; ransomware dengan hak user yang sama bisa ikut
+  merusaknya. Simpan juga backup offline/cloud.
+- Identifikasi program pelaku hanya indikator teknis (program, bukan orang); proses yang sudah selesai
+  bisa tidak lagi punya command line; proses milik user lain tidak terlihat tanpa Administrator.
+- Integrasi Microsoft Defender hanya membaca. Controlled Folder Access tidak diaktifkan oleh agent
+  (perubahan pengaturan Windows memerlukan keputusan pemilik perangkat).
 - Pada path folder yang sangat panjang (> 260 karakter) ekstensi C SQLAlchemy dimatikan otomatis
   (pakai implementasi Python murni — lebih lambat, fungsi sama).
 - Informasi IP/jaringan hanyalah indikator teknis, bukan bukti identitas pelaku.

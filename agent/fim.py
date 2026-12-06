@@ -136,8 +136,11 @@ class Baseline:
 
 
 class Detector:
-    def __init__(self, cfg, queue, baseline, source="windows_agent", evidence_sink=None, clock=time.monotonic):
+    def __init__(self, cfg, queue, baseline, source="windows_agent", evidence_sink=None, clock=time.monotonic,
+                 backup=None, alert_sink=None):
         self.cfg = cfg
+        self.backup = backup              # VersionedBackup: good versions are copied here
+        self.alert_sink = alert_sink      # callable(event) for critical events (notifications, suspects)
         self.queue = queue
         self.baseline = baseline
         self.source = source
@@ -162,7 +165,26 @@ class Detector:
         ev = new_event(event_type, severity, self.source, message, **kw)
         self.queue.enqueue(ev)
         self.stats["events_emitted"] += 1
+        if severity == "critical" and self.alert_sink:
+            try:
+                self.alert_sink(ev)
+            except Exception as e:  # an alert problem must never stop detection
+                print(f"[agent] alert handler error: {type(e).__name__}: {e}")
         return ev
+
+    def looks_malicious(self, path, entropy):
+        """Content we must never treat as a good version (encrypted-looking, ransom note, decoy)."""
+        name = os.path.basename(path)
+        ext = os.path.splitext(name)[1].lower()
+        return (self.is_canary(path) or ext in SUSPICIOUS_EXTENSIONS or bool(RANSOM_NOTE_RE.search(name))
+                or (entropy is not None and entropy >= self.cfg.entropy_threshold and ext not in HIGH_ENTROPY_OK))
+
+    def _backup(self, path, sha, entropy):
+        if self.backup is not None and not self.looks_malicious(path, entropy):
+            try:
+                self.backup.capture(path, expected_sha=sha)
+            except Exception as e:
+                print(f"[agent] backup error for {path!r}: {type(e).__name__}: {e}")
 
     @staticmethod
     def is_canary(path):
@@ -178,6 +200,7 @@ class Detector:
                     d = file_digest(p, self.cfg.max_hash_bytes)
                     if d and d[0]:
                         self.baseline.put(p, *d)
+                        self._backup(p, d[0], d[2])
                         n += 1
         return n
 
@@ -243,6 +266,7 @@ class Detector:
                 self._emit(ev_type, "info", f"File {ev_type.split('_')[1]}: {os.path.basename(target)}",
                            file_path=target[:1024], sha256=sha, details=details)
                 self._check_indicators(kind, path, target, sha, size, entropy, prev)
+                self._backup(target, sha, entropy)
         if changed:
             self._count_change(target, now)
 

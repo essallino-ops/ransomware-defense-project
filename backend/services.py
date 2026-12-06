@@ -279,6 +279,10 @@ INCIDENT_RULES = {
     "suspicious_extension": ("Ekstensi file mencurigakan (pola ransomware)", "ransomware_activity", "high"),
     "high_entropy_write": ("Penulisan file berentropi tinggi (kemungkinan terenkripsi)", "ransomware_activity", "high"),
     "honeytoken_triggered": ("Honeytoken diakses (indikasi pengintaian)", "reconnaissance", "high"),
+    # joins the same ransomware incident: indicators about WHICH PROGRAM was active (not who the person is)
+    "suspect_process": ("Program dicurigai sebagai pelaku ransomware", "ransomware_activity", "high"),
+    "defender_threat_detected": ("Microsoft Defender mendeteksi ancaman", "malware_detected", "medium"),
+    "defender_protection_off": ("Perlindungan Microsoft Defender tidak aktif", "protection_weakened", "high"),
 }
 CORRELATION_WINDOW_MINUTES = 60
 

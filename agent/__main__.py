@@ -12,6 +12,11 @@ Windows Agent command line.
     python -m agent autostart status
     python -m agent autostart remove
     python -m agent uninstall --yes     # stop and delete local agent data
+    python -m agent backup-status       # how many file versions are backed up
+    python -m agent restore "C:\\...\\Penting" [--before "2026-12-06 14:00"] [--to D:\\Pulih]
+                                        # copy backed-up files into a NEW folder (never overwrites)
+    python -m agent notify-test         # show a test pop-up notification
+    python -m agent defender-status     # Microsoft Defender status (read-only)
 
 The agent installs no Windows service and needs no administrator rights.
 `autostart install` only adds a per-user Task Scheduler task (removable). Data lives in --data-dir (default: ./agent_data,
@@ -50,6 +55,14 @@ def main(argv=None, prog="agent", source="windows_agent", default_data=DEFAULT_D
     sub.add_parser("status")
     sub.add_parser("sync")
     sub.add_parser("stop")
+    sub.add_parser("backup-status")
+    rs = sub.add_parser("restore", help="restore backed-up versions of a watched folder into a NEW folder")
+    rs.add_argument("folder", help="the watched folder whose files you want back")
+    rs.add_argument("--before", help='local time "YYYY-MM-DD HH:MM": take the newest version saved before this '
+                                     "(default: just before the last ransomware alert, else now)")
+    rs.add_argument("--to", help="destination folder (default: <data-dir>/restored/<timestamp>/<folder name>)")
+    sub.add_parser("notify-test")
+    sub.add_parser("defender-status")
     su = sub.add_parser("uninstall")
     su.add_argument("--yes", action="store_true", help="confirm deletion of local agent data")
     args = p.parse_args(argv)
@@ -116,6 +129,30 @@ def main(argv=None, prog="agent", source="windows_agent", default_data=DEFAULT_D
         return 0
     if args.cmd == "autostart":
         return _autostart(args.action, d, cfg, prog)
+    if args.cmd in ("backup-status", "restore"):
+        return _backup_cmd(args, d)
+    if args.cmd == "notify-test":
+        from agent.notifier import Notifier
+        n = Notifier(background=False)
+        n.notify("Uji notifikasi RDF", "Jika Anda melihat pesan ini, notifikasi peringatan ransomware berfungsi.",
+                 force=True)
+        print("Test notification sent (check the bottom-right corner of the screen).")
+        return 0
+    if args.cmd == "defender-status":
+        from agent import defender
+        try:
+            data = defender.run_query()
+        except (RuntimeError, ValueError, OSError) as e:
+            print(f"Could not read Microsoft Defender status: {e}")
+            return 1
+        out = defender.summarize(data)
+        out["recent_detections"] = [
+            {"threat": (data.get("threats") or {}).get(str(x.get("threat_id")), {}).get("name"),
+             "detected_at": x.get("at"), "action_success": x.get("action_success")}
+            for x in (data.get("detections") or [])][-5:]
+        print(json.dumps(out, indent=2))
+        print("(read-only: this command never changes Defender settings)")
+        return 0
     if args.cmd == "run":
         if args.log_file or sys.stdout is None:  # pythonw.exe has no console
             _redirect_output(args.log_file or os.path.join(d, "agent.log"))
@@ -127,6 +164,54 @@ def main(argv=None, prog="agent", source="windows_agent", default_data=DEFAULT_D
         AgentRuntime(d, source=source).run()
         return 0
     return 1
+
+
+def _backup_cmd(args, d):
+    import time
+    from datetime import datetime
+    from agent.backup import VersionedBackup
+    from agent.fim import Detector
+    bdir = os.path.join(d, "backups")
+    if not os.path.isdir(bdir):
+        print("No backup yet. It is created automatically while the agent runs (backup_enabled=true).")
+        return 1
+    b = VersionedBackup(bdir)
+    last_alert = b.meta("last_critical_at")
+    if args.cmd == "backup-status":
+        st = b.stats()
+        st["last_critical_alert"] = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(float(last_alert))) \
+            if last_alert else None
+        st["backup_dir"] = bdir
+        print(json.dumps(st, indent=2))
+        return 0
+    if args.before:
+        try:
+            before = datetime.strptime(args.before, "%Y-%m-%d %H:%M").timestamp()
+        except ValueError:
+            print('Use --before "YYYY-MM-DD HH:MM" (local time).')
+            return 2
+    elif last_alert:
+        before = float(last_alert) - 1  # versions saved before the last ransomware alert
+    else:
+        before = time.time()
+    dest = os.path.abspath(args.to) if args.to else os.path.join(
+        d, "restored", time.strftime("%Y%m%d-%H%M%S"), os.path.basename(os.path.abspath(args.folder).rstrip("\\/")))
+    if os.path.exists(dest) and os.listdir(dest):
+        print(f"Refused: destination {dest} is not empty (restore never overwrites files).")
+        return 2
+    try:
+        restored = b.restore(args.folder, dest, before=before,
+                             skip=lambda rel: Detector.is_canary(rel))
+    except ValueError as e:
+        print(f"Refused: {e}")
+        return 2
+    when = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(before))
+    if not restored:
+        print(f"No backed-up versions of {args.folder} from before {when}.")
+        return 1
+    print(f"Restored {len(restored)} file(s) (versions saved before {when}) into:\n  {dest}\n"
+          "Check them, then copy what you need back yourself. Nothing in the original folder was changed.")
+    return 0
 
 
 def _autostart(action, d, cfg, prog):

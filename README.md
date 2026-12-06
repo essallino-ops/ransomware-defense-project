@@ -173,6 +173,49 @@ pernah menjalankan dua agent sekaligus. Log: `agent_data\agent.log` (diputar pad
 `uninstall --yes` juga menghapus tugas autostart. Agent membaca file dalam mode berbagi
 (`FILE_SHARE_DELETE`), sehingga tidak pernah menghalangi aplikasi Anda mengganti nama/menghapus file.
 
+### Perlindungan tambahan (Phase 17)
+
+Semua aktif otomatis saat agent berjalan; bisa dimatikan di `agent_data\agent_config.json`
+(`backup_enabled`, `notify_enabled`, `suspect_detection`, `defender_enabled`).
+
+**1. Backup berversi + pemulihan.** Setiap versi *baik* file di folder yang dipantau disalin ke
+`agent_data\backups` (deduplikasi SHA-256; batas 50 MB/file, kuota 2 GB, 10 versi/file, 30 hari).
+Versi yang tampak terenkripsi, berekstensi ransomware, atau catatan tebusan **tidak** di-backup.
+
+```powershell
+.\.venv\Scripts\python.exe -m agent backup-status
+```
+```powershell
+.\.venv\Scripts\python.exe -m agent restore "C:\Users\NAMA\Documents\Proyek"
+```
+
+`restore` menyalin versi terakhir **sebelum peringatan ransomware terakhir** ke folder BARU
+(`agent_data\restored\<waktu>\...`), tidak pernah menimpa/menghapus file asli. Pilihan:
+`--before "2026-12-06 14:00"` (waktu lokal) dan `--to D:\Pulih`.
+Batasan: backup ada di disk yang sama. Tetap simpan backup offline/cloud.
+
+**2. Notifikasi pop-up Windows** saat deteksi kritis (maks. 1 per menit; sisanya dirangkum).
+
+```powershell
+.\.venv\Scripts\python.exe -m agent notify-test
+```
+
+**3. Identifikasi program pelaku** (hanya membaca, tidak pernah menghentikan proses). Saat deteksi
+kritis, agent mengirim event `suspect_process` berisi program yang membuka file terdampak
+(Restart Manager), menulis data terbanyak, baru dijalankan, atau berjalan dari Temp/Downloads,
+lengkap dengan path, SHA-256, waktu mulai, dan command line. Ini **indikator teknis tentang program,
+bukan identitas orang**; program yang sah (browser, database) bisa ikut muncul di daftar.
+
+**4. Microsoft Defender (hanya membaca).** Tiap 10 menit agent membaca status Defender dan riwayat
+deteksi (tanpa hak Administrator). Deteksi baru → event `defender_threat_detected`; real-time
+protection mati → `defender_protection_off`; status tampil di halaman perangkat. Agent **tidak pernah
+mengubah pengaturan Defender**. Rekomendasi: aktifkan *Controlled Folder Access* sendiri lewat
+Windows Security (keputusan Anda; bisa memblokir aplikasi yang sah).
+
+```powershell
+.\.venv\Scripts\python.exe -m agent defender-status
+```
+
 Saat offline, event disimpan di antrean SQLite lokal dan dikirim ulang (backoff eksponensial).
 Event dihapus dari antrean **hanya setelah** server mengakui (ack); server menolak duplikat.
 

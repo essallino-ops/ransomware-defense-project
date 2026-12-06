@@ -2,7 +2,11 @@
 agent/runtime.py - wires everything together for `python -m agent run`.
 
     watchdog observer --> Detector --> EventQueue (SQLite) --> Uploader --> HTTPS --> central API
-                                   \-> EvidenceOutbox (ransom notes only)
+                                   |-> EvidenceOutbox (ransom notes only)
+                                   |-> VersionedBackup (good versions of watched files)
+                                   \-> critical events --> Notifier (Windows pop-up)
+                                                       \-> SuspectFinder --> `suspect_process` event
+    DefenderMonitor (read-only Microsoft Defender status/detections) --> EventQueue
 
 Stop: Ctrl+C, or `python -m agent stop` (creates a STOP file the loop watches).
 """
@@ -102,6 +106,10 @@ def upload_evidence(uploader, outbox, queue_uids):
     return sent
 
 
+SUSPECT_NOTE = ("Indikator teknis tentang PROGRAM yang aktif saat serangan, bukan identitas orang. "
+                "Periksa hash SHA-256 di VirusTotal dan serahkan ke penyidik bila perlu.")
+
+
 class AgentRuntime:
     def __init__(self, data_dir, transport=None, source="windows_agent"):
         self.data_dir = data_dir
@@ -112,7 +120,29 @@ class AgentRuntime:
                                 self.cfg.queue_retention_days)
         self.baseline = Baseline(os.path.join(data_dir, "baseline.db"))
         self.outbox = EvidenceOutbox(data_dir)
-        self.detector = Detector(self.cfg, self.queue, self.baseline, source=source, evidence_sink=self.outbox.add)
+        windows = os.name == "nt" and source == "windows_agent"
+        self.backup = self.notifier = self.suspects = self.defender = None
+        if self.cfg.backup_enabled:
+            from agent.backup import VersionedBackup
+            self.backup = VersionedBackup(os.path.join(data_dir, "backups"),
+                                          max_file_bytes=self.cfg.backup_max_file_mb * 1024 * 1024,
+                                          quota_bytes=self.cfg.backup_quota_mb * 1024 * 1024,
+                                          keep_versions=self.cfg.backup_keep_versions,
+                                          retention_days=self.cfg.backup_retention_days)
+        if windows and self.cfg.notify_enabled:
+            from agent.notifier import Notifier
+            self.notifier = Notifier(min_interval=self.cfg.notify_min_interval_seconds)
+        if windows and self.cfg.suspect_detection:
+            from agent.suspects import SuspectFinder
+            self.suspects = SuspectFinder()
+        self._suspect_lock = threading.Lock()
+        self._last_suspect_scan = -1e9
+        self.detector = Detector(self.cfg, self.queue, self.baseline, source=source, evidence_sink=self.outbox.add,
+                                 backup=self.backup, alert_sink=self.on_critical)
+        if windows and self.cfg.defender_enabled:
+            from agent.defender import DefenderMonitor
+            self.defender = DefenderMonitor(self.queue, os.path.join(data_dir, "defender_state.json"), source=source,
+                                            alert_sink=self.on_critical)
         self.uploader = Uploader(self.queue, self.cfg.server_url, self.cfg.credential(), transport=transport,
                                  verify_tls=self.cfg.verify_tls)
         self.stop_event = threading.Event()
@@ -120,13 +150,70 @@ class AgentRuntime:
         self.watch_paths = []
         self.observer = None
 
+    # ------------------------------------------------------- critical alerts
+    def on_critical(self, event):
+        """Called for every critical event: pop-up + (throttled) look for the program behind it."""
+        if self.backup is not None:
+            self.backup.mark("last_critical_at", time.time())
+        if self.notifier is not None:
+            self.notifier.alert(event)
+        if self.suspects is not None and event.get("event_type") != "defender_threat_detected":
+            now = time.monotonic()
+            with self._suspect_lock:
+                if now - self._last_suspect_scan < 60:
+                    return
+                self._last_suspect_scan = now
+            threading.Thread(target=self._report_suspects, args=(event,), daemon=True).start()
+
+    def _report_suspects(self, event):
+        paths = []
+        if event.get("file_path"):
+            paths.append(event["file_path"])
+        paths += [p for p in (event.get("details") or {}).get("sample", []) if isinstance(p, str)]
+        try:
+            found = self.suspects.find([p for p in paths if os.path.isfile(p)])
+        except Exception as e:
+            print(f"[agent] suspect search failed: {type(e).__name__}: {e}")
+            return
+        if not found:
+            return
+        for r in found:
+            r["command_line"] = (r.get("command_line") or "")[:300] or None
+            r["path"] = (r.get("path") or "")[:300] or None
+        top = found[0]
+        self.detector._emit("suspect_process", "high",
+                            f"Program yang paling dicurigai: {top['name']} (PID {top['pid']}, "
+                            f"alasan: {', '.join(top['reasons'])})",
+                            file_path=top.get("path"), sha256=top.get("sha256"),
+                            details={"trigger_event_uid": event.get("event_uid"),
+                                     "trigger_event_type": event.get("event_type"),
+                                     "suspects": found, "note": SUSPECT_NOTE})
+        print(f"[agent] suspect_process reported: {[(r['name'], r['pid']) for r in found]}")
+
     def health(self):
         q = self.queue.stats()
-        return {"agent_version": VERSION, **device_info(VERSION),
-                "health": {"uptime_s": int(time.time() - self.started), "watched_folders": len(self.watch_paths),
-                           "baseline_files": self.baseline.count(), "queued_events": q["queued"],
-                           "dead_letter": q["dead_letter"], "events_emitted": self.detector.stats["events_emitted"],
-                           "last_sync": q["last_sync_ok"] or "never"}}
+        h = {"uptime_s": int(time.time() - self.started), "watched_folders": len(self.watch_paths),
+             "baseline_files": self.baseline.count(), "queued_events": q["queued"],
+             "dead_letter": q["dead_letter"], "events_emitted": self.detector.stats["events_emitted"],
+             "last_sync": q["last_sync_ok"] or "never"}
+        if self.backup is not None:
+            try:
+                h["backup"] = self.backup.stats()
+            except Exception:
+                pass
+        if self.defender is not None:
+            h["defender"] = self.defender.summary
+        return {"agent_version": VERSION, **device_info(VERSION), "health": h}
+
+    def _maintenance(self):
+        """Background: prune backups once an hour."""
+        while not self.stop_event.is_set():
+            if self.backup is not None:
+                try:
+                    self.backup.prune()
+                except Exception as e:
+                    print(f"[agent] backup prune failed: {type(e).__name__}: {e}")
+            self.stop_event.wait(3600)
 
     def start_monitoring(self):
         from watchdog.observers import Observer
@@ -160,6 +247,13 @@ class AgentRuntime:
                               kwargs={"heartbeat_interval": self.cfg.heartbeat_seconds, "heartbeat_info": self.health},
                               daemon=True)
         up.start()
+        threading.Thread(target=self._maintenance, daemon=True).start()
+        if self.suspects is not None:
+            threading.Thread(target=self.suspects.run_sampler, args=(self.stop_event,), daemon=True).start()
+        if self.defender is not None:
+            threading.Thread(target=self.defender.run, args=(self.stop_event,),
+                             kwargs={"interval_seconds": max(60, self.cfg.defender_poll_minutes * 60)},
+                             daemon=True).start()
         print(f"[agent] running. Device: {self.cfg.device_name or self.cfg.device_id}. Stop with Ctrl+C or "
               f"'python -m agent stop'.")
         try:

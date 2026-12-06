@@ -39,6 +39,20 @@ class AgentConfig:
     queue_max_events: int = 50_000
     queue_retention_days: int = 30
     heartbeat_seconds: int = 60
+    # versioned backup of good file versions (Windows agent; restore: python -m agent restore <folder>)
+    backup_enabled: bool = True
+    backup_quota_mb: int = 2048
+    backup_max_file_mb: int = 50
+    backup_keep_versions: int = 10
+    backup_retention_days: int = 30
+    # Windows pop-up notification on critical detections
+    notify_enabled: bool = True
+    notify_min_interval_seconds: int = 60
+    # collect technical indicators about the program behind a critical detection (read-only)
+    suspect_detection: bool = True
+    # Microsoft Defender status/detections (read-only, never changes Defender settings)
+    defender_enabled: bool = True
+    defender_poll_minutes: int = 10
 
     @property
     def paired(self):
