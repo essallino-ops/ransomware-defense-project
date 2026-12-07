@@ -12,6 +12,7 @@ python-dotenv==1.2.4
 
 # Production WSGI servers
 waitress==3.0.2                                   # Windows
+cheroot==11.1.2                                   # HTTPS on the local network (serve_lan.py)
 gunicorn==23.0.0 ; sys_platform != "win32"         # Linux / cloud
 
 # Windows Agent + Server Monitor

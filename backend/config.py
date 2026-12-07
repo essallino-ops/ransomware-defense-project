@@ -56,6 +56,8 @@ class Config:
     INVITATION_TTL = timedelta(hours=_int("INVITATION_TTL_HOURS", 72))
     PAIRING_CODE_TTL = timedelta(minutes=_int("PAIRING_CODE_TTL_MINUTES", 30))
     PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "")
+    # Set by serve_lan.py: the certificate is signed by a local CA, so agents need --ca-bundle <this file>
+    LOCAL_CA_FILE = os.environ.get("RDF_LOCAL_CA_FILE", "")
 
     # Device is considered offline after this long without a heartbeat
     DEVICE_OFFLINE_AFTER = timedelta(minutes=_int("DEVICE_OFFLINE_MINUTES", 5))

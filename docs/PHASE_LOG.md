@@ -170,6 +170,24 @@ Semua angka tes di bawah adalah hasil **nyata** dari `pytest` yang dijalankan.
   5. Heartbeat di server berisi `backup` dan `defender`. Tampilan halaman diuji lewat tes otomatis
      (asisten tidak login ke dashboard karena tidak memasukkan password).
 
+## Phase 18 — Akses dari perangkat lain di jaringan rumah (7 Des 2026)
+
+- **Persetujuan pemilik:** memakai Wi-Fi rumah "Kormesem 2"; profil diubah Public → Private dan port
+  dibuka lewat jendela UAC yang diklik sendiri oleh pemilik.
+- **Kode baru:** `serve_lan.py` (cheroot + modul `ssl` Python, TLS ≥ 1.2, cookie Secure, IP klien asli),
+  `scripts/lan_cert.ps1` (CA lokal EC P-256 + sertifikat server dengan SAN IP/nama komputer; kunci privat
+  hanya bisa dibaca user ini; tersimpan di `instance/tls`, tidak masuk Git), `scripts/lan_firewall.ps1`
+  (open/close/status; aturan TCP 8443, profil Private, LocalSubnet, program = Python), `docs/LAN_ACCESS.md`.
+  Halaman kode aktivasi menampilkan `--ca-bundle rdf-lan-ca.crt` saat dibuka lewat HTTPS lokal;
+  `agent pair --ca-bundle` kini menyimpan path absolut dan menolak file yang tidak ada.
+- **Verifikasi di laptop:** `openssl s_client` → TLS 1.3, `Verify return code: 0`; requests tanpa CA ditolak;
+  TLS 1.1 ditolak; login page 200 via `https://192.168.1.9:8443` dan `https://P-BALAP:8443`; API agent
+  tanpa credential → 401. Uji ujung-ke-ujung: perangkat sementara "Uji LAN HTTPS (sementara)" dipasangkan
+  lewat `https://P-BALAP:8443 --ca-bundle`, 1 event terkirim dan diakui server, lalu perangkat itu
+  **dinonaktifkan** (credential dicabut; datanya tidak dihapus).
+- **Belum diuji:** akses dari perangkat fisik lain (harus dicoba pemilik dari HP/laptop lain).
+- **Tes:** `tests/test_lan_access.py` 5 tes.
+
 ## Verifikasi di browser pertama (5 Des 2026, dev server lokal, SQLite)
 
 Dilakukan nyata di browser terhadap `http://localhost`:
@@ -188,8 +206,8 @@ Dilakukan nyata di browser terhadap `http://localhost`:
 ## Hasil tes otomatis terakhir
 
 ```
-PostgreSQL 18.4 (rdf_test):  162 passed in 63.13s
-SQLite (sqlite://):          161 passed, 1 skipped in 35.87s   (skip = tes migrasi khusus PostgreSQL)
+PostgreSQL 18.4 (rdf_test):  167 passed in 73.98s
+SQLite (sqlite://):          166 passed, 1 skipped in 34.99s   (skip = tes migrasi khusus PostgreSQL)
 ```
 
 | File | Jumlah tes |
@@ -205,6 +223,7 @@ SQLite (sqlite://):          161 passed, 1 skipped in 35.87s   (skip = tes migra
 | test_agent_file_sharing.py | 3 |
 | test_google_login.py | 21 |
 | test_agent_protection.py | 25 |
+| test_lan_access.py | 5 |
 
 ## Keterbatasan yang diketahui
 

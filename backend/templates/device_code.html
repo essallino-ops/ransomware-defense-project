@@ -7,11 +7,15 @@
   <div class="secret-box"><code id="code">{{ code }}</code><button class="btn secondary small" type="button" data-copy="#code">Salin</button></div>
   <p class="notice">Kode ini hanya ditampilkan sekali, berlaku sampai {{ (device.pairing_expires_at|utc).strftime('%Y-%m-%d %H:%M') }} UTC, dan hangus setelah dipakai. Jangan bagikan ke orang lain.</p>
   <h2>Langkah di perangkat</h2>
+  {% set ca = config.LOCAL_CA_FILE if (config.LOCAL_CA_FILE and request.is_secure) else '' %}
+  {% if ca %}<p class="small-note">Dashboard ini memakai sertifikat jaringan lokal. Salin file <code>{{ ca }}</code>
+    (dari folder <code>instance\tls</code> di laptop dashboard) ke folder project di perangkat ini,
+    lalu jalankan perintah di bawah dari folder project tersebut.</p>{% endif %}
   {% if device.device_type == 'server' %}
-  <pre class="json">python -m server_monitor pair --server {{ request.host_url.rstrip('/') }} --code {{ code }}
+  <pre class="json">python -m server_monitor pair --server {{ request.host_url.rstrip('/') }} --code {{ code }}{% if ca %} --ca-bundle {{ ca }}{% endif %}
 python -m server_monitor run</pre>
   {% else %}
-  <pre class="json">python -m agent pair --server {{ request.host_url.rstrip('/') }} --code {{ code }}
+  <pre class="json">python -m agent pair --server {{ request.host_url.rstrip('/') }} --code {{ code }}{% if ca %} --ca-bundle {{ ca }}{% endif %}
 python -m agent run</pre>
   {% endif %}
   <p><a class="btn" href="{{ url_for('web.device_detail', device_id=device.id) }}">Ke halaman perangkat</a></p>

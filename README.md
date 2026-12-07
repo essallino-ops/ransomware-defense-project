@@ -101,6 +101,11 @@ Server produksi lokal (waitress, http://127.0.0.1:8000):
 
 Health check: `/healthz` (proses hidup) dan `/readyz` (database siap).
 
+### Dari perangkat lain di jaringan rumah
+
+`serve_lan.py` menyajikan dashboard lewat HTTPS di Wi-Fi rumah (`https://<IP-laptop>:8443`).
+Langkah lengkap (sertifikat, firewall, memasang agent di komputer lain): [docs/LAN_ACCESS.md](docs/LAN_ACCESS.md).
+
 ## Masuk dengan Google (opsional)
 
 Tetap **invite-only**: Google hanya membuktikan pemilik email. Login Google hanya diterima untuk

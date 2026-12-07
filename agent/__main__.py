@@ -69,7 +69,13 @@ def main(argv=None, prog="agent", source="windows_agent", default_data=DEFAULT_D
     d = os.path.abspath(args.data_dir)
 
     if args.cmd == "pair":
-        cfg = pair(d, args.server, args.code, VERSION, verify_tls=args.ca_bundle or True)
+        ca = None
+        if args.ca_bundle:
+            ca = os.path.abspath(args.ca_bundle)  # absolute: autostart runs from another folder
+            if not os.path.isfile(ca):
+                print(f"CA file not found: {ca}")
+                return 2
+        cfg = pair(d, args.server, args.code, VERSION, verify_tls=ca or True)
         print(f"Paired as device '{cfg.device_name}' ({cfg.device_id}). Credential stored encrypted in {d}.")
         return 0
 
