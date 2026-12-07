@@ -11,7 +11,8 @@ Tidak ada password, database, atau kunci rahasia di dalamnya.
 SEBELUM MULAI
   1. Komputer ini tersambung ke Wi-Fi rumah yang SAMA dengan laptop dashboard.
   2. Di laptop dashboard: PostgreSQL dan jendela "RDF Dashboard HTTPS" menyala.
-  3. Python 3.11 terpasang (https://www.python.org/downloads/,
+  3. Python 3.10 atau lebih baru terpasang (3.11 atau 3.12 sama-sama bisa;
+     https://www.python.org/downloads/,
      centang "Add python.exe to PATH").
   4. Siapkan kode aktivasi: buka dashboard (https://P-BALAP:8443) -> Perangkat Saya
      -> Tambah perangkat. Kode berlaku 30 menit.
