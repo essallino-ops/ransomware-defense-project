@@ -269,7 +269,7 @@ def agent_events():
     agent_id = g.agent.id
     for attempt in range(2):
         try:
-            result = services.ingest_events(g.agent, events)
+            result = services.ingest_events(g.agent, events, ip=request.remote_addr)
             db.session.commit()
             return jsonify(result)
         except IntegrityError:

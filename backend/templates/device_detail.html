@@ -34,6 +34,11 @@
       <dt>Pemilik</dt><dd>{{ d.owner.full_name }} ({{ d.owner.email }})</dd>
       <dt>Versi agent</dt><dd>{{ d.agent_version or '-' }}</dd>
       <dt>Hostname</dt><dd>{{ d.hostname or '-' }}</dd>
+      <dt>IP terakhir</dt><dd>{% if current_agent and current_agent.last_ip %}<code>{{ current_agent.last_ip }}</code>
+        {% if current_agent.last_ip in ('127.0.0.1', '::1') %}<span class="dim">(laptop dashboard ini)</span>{% endif %}
+        <span class="dim">· {{ ts(current_agent.last_seen_at) }}</span>
+        <br><span class="dim small-note">Alamat perangkat ini di jaringan saat terakhir melapor, bukan alamat penyerang.</span>
+        {% else %}<span class="dim">-</span>{% endif %}</dd>
       <dt>Sistem operasi</dt><dd>{{ d.os_info or '-' }}</dd>
       <dt>Terakhir terlihat</dt><dd>{{ ts(d.last_seen_at) }}</dd>
       <dt>Didaftarkan</dt><dd>{{ ts(d.created_at) }}</dd>
@@ -56,12 +61,14 @@
     {% else %}<p class="dim">Belum ada laporan heartbeat.</p>{% endif %}
     <h2>Riwayat credential</h2>
     <div class="table-wrap"><table>
-      <thead><tr><th>Agent ID</th><th>Dibuat</th><th>Status</th></tr></thead>
+      <thead><tr><th>Agent ID</th><th>Dibuat</th><th>IP terakhir</th><th>Terakhir terlihat</th><th>Status</th></tr></thead>
       <tbody>
       {% for a in agents %}
         <tr><td><code>{{ a.id|string|truncate(13, True, '…') }}</code></td><td>{{ ts(a.created_at) }}</td>
+            <td>{% if a.last_ip %}<code>{{ a.last_ip }}</code>{% else %}<span class="dim">-</span>{% endif %}</td>
+            <td>{{ ts(a.last_seen_at) }}</td>
             <td>{% if a.revoked_at %}{{ st('revoked') }} <span class="dim">{{ a.revoked_reason }}</span>{% else %}{{ st('active') }}{% endif %}</td></tr>
-      {% else %}<tr><td colspan="3" class="dim">Belum pernah dipasangkan.</td></tr>{% endfor %}
+      {% else %}<tr><td colspan="5" class="dim">Belum pernah dipasangkan.</td></tr>{% endfor %}
       </tbody>
     </table></div>
   </section>

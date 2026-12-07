@@ -285,3 +285,28 @@ def test_web_device_and_detail_pages(app, client, alice):
     assert client.get(f"/incidents/{e['incident_id']}").status_code == 200
     r = client.post("/devices", data={"name": "Web-created", "device_type": "windows"})
     assert r.status_code == 200 and b"Kode aktivasi" in r.data
+
+
+def test_device_page_shows_device_ip_from_pairing_heartbeat_and_events(app, client, alice):
+    from backend.models import Agent
+    dev, cred = pair_device(client, "alice@test.local")
+    c = app.test_client()
+    lan = {"REMOTE_ADDR": "192.168.1.23"}
+    c.post("/api/v1/agent/heartbeat", json={}, headers=auth(cred), environ_base=lan)
+    with app.app_context():
+        assert db.session.scalar(db.select(Agent.last_ip)) == "192.168.1.23"
+    c.post("/api/v1/agent/events", json={"events": [ev("mass_file_change", "critical")]}, headers=auth(cred),
+           environ_base={"REMOTE_ADDR": "192.168.1.42"})                   # IP refreshed by event uploads too
+    login(client, "alice@test.local")
+    page = client.get(f"/devices/{dev['id']}").get_data(as_text=True)
+    assert "IP terakhir" in page and "<code>192.168.1.42</code>" in page
+    assert "bukan alamat penyerang" in page
+
+
+def test_device_ip_is_not_visible_to_other_users(app, client, alice, bob):
+    dev, cred = pair_device(client, "alice@test.local")
+    app.test_client().post("/api/v1/agent/heartbeat", json={}, headers=auth(cred),
+                           environ_base={"REMOTE_ADDR": "192.168.1.23"})
+    login(client, "bob@test.local")
+    r = client.get(f"/devices/{dev['id']}")
+    assert r.status_code == 404 and b"192.168.1.23" not in r.data

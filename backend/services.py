@@ -287,7 +287,7 @@ INCIDENT_RULES = {
 CORRELATION_WINDOW_MINUTES = 60
 
 
-def ingest_events(agent, raw_events):
+def ingest_events(agent, raw_events, ip=None):
     """Validate, de-duplicate, store and correlate a batch of events.
     Returns the acknowledgement the agent needs to clear its queue."""
     from datetime import timedelta
@@ -328,6 +328,8 @@ def ingest_events(agent, raw_events):
             accepted.append(ev["event_uid"])
     now = utcnow()
     agent.last_seen_at = now
+    if ip:
+        agent.last_ip = ip[:45]
     device.last_seen_at = now
     return {"accepted": accepted, "duplicates": duplicates, "rejected": rejected}
 

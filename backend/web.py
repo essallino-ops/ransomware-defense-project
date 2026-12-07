@@ -201,7 +201,10 @@ def device_detail(device_id):
     incidents = db.session.scalars(db.select(Incident).where(Incident.device_id == d.id)
                                    .order_by(Incident.created_at.desc()).limit(10)).all()
     agents = d.agents.order_by(None).all()
-    return render_template("device_detail.html", d=d, events=events, incidents=incidents, agents=agents)
+    active = [a for a in agents if not a.revoked_at]
+    current = max(active or agents, key=lambda a: a.last_seen_at or a.created_at, default=None)
+    return render_template("device_detail.html", d=d, events=events, incidents=incidents, agents=agents,
+                           current_agent=current)
 
 
 @bp.post("/devices/<device_id>/pairing-code")
