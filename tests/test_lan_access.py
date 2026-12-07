@@ -55,3 +55,23 @@ def test_serve_lan_refuses_without_certificate(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(serve_lan, "TLS_DIR", str(tmp_path))
     assert serve_lan.main() == 2
     assert "lan_cert.ps1" in capsys.readouterr().out
+
+
+def test_pair_errors_are_plain_messages_not_tracebacks(tmp_path, capsys):
+    from agent.__main__ import main
+    rc = main(["--data-dir", str(tmp_path / "d"), "pair", "--server", "\x16", "--code", "AAAA-BBBB-CCCC"])
+    out = capsys.readouterr().out
+    assert rc == 2 and "Pairing gagal" in out and "https://P-BALAP:8443" in out   # Ctrl+V typed as ^V
+    rc = main(["--data-dir", str(tmp_path / "d"), "pair", "--server", "FHMV-9EVC-CXAD", "--code", "X"])
+    assert rc == 2 and "tidak valid" in capsys.readouterr().out                   # code typed as address
+
+
+def test_agent_sources_have_no_invalid_escapes():
+    import glob
+    import warnings
+    for f in glob.glob("agent/*.py") + glob.glob("shared/*.py") + glob.glob("simulator/*.py"):
+        with open(f, encoding="utf-8") as fh:
+            src = fh.read()
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")   # Python 3.12+ shows these as SyntaxWarning to users
+            compile(src, f, "exec")

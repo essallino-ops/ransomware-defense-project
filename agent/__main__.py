@@ -75,7 +75,11 @@ def main(argv=None, prog="agent", source="windows_agent", default_data=DEFAULT_D
             if not os.path.isfile(ca):
                 print(f"CA file not found: {ca}")
                 return 2
-        cfg = pair(d, args.server, args.code, VERSION, verify_tls=ca or True)
+        try:
+            cfg = pair(d, args.server.strip(), args.code.strip(), VERSION, verify_tls=ca or True)
+        except Exception as e:  # show a clear message instead of a traceback
+            print(f"Pairing gagal: {_pair_error_hint(e, args.server)}")
+            return 2
         print(f"Paired as device '{cfg.device_name}' ({cfg.device_id}). Credential stored encrypted in {d}.")
         return 0
 
@@ -218,6 +222,24 @@ def _backup_cmd(args, d):
     print(f"Restored {len(restored)} file(s) (versions saved before {when}) into:\n  {dest}\n"
           "Check them, then copy what you need back yourself. Nothing in the original folder was changed.")
     return 0
+
+
+def _pair_error_hint(e, server):
+    """Plain-language explanation of a pairing failure."""
+    name = type(e).__name__
+    text = str(e)
+    if isinstance(e, ValueError) and "https" in text:
+        return (f"alamat dashboard '{server}' tidak valid. Harus diawali https://, "
+                "contoh: https://P-BALAP:8443")
+    if name == "SSLError":
+        return ("sertifikat dashboard tidak dipercaya. Pakai --ca-bundle rdf-lan-ca.crt "
+                "(file dari folder instance\\tls di laptop dashboard).")
+    if name in ("ConnectionError", "ConnectTimeout", "ReadTimeout", "Timeout"):
+        return (f"tidak bisa menghubungi {server}. Pastikan satu Wi-Fi dengan laptop dashboard, "
+                "jendela 'RDF Dashboard HTTPS' menyala, dan alamatnya benar (coba IP, mis. https://192.168.1.9:8443).")
+    if isinstance(e, RuntimeError):
+        return f"{text.replace('Pairing failed: ', '')} Buat kode baru di dashboard (berlaku 30 menit, sekali pakai)."
+    return f"{name}: {text[:300]}"
 
 
 def _autostart(action, d, cfg, prog):

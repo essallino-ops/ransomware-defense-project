@@ -48,16 +48,59 @@ $status = & $py -m agent status | ConvertFrom-Json
 if ($status.paired) {
     Write-Host "Agent sudah terpasang ke $($status.server) sebagai '$($status.device_name)'. Pairing dilewati."
 } else {
+    $ca = if (Test-Path ".\rdf-lan-ca.crt") { (Resolve-Path ".\rdf-lan-ca.crt").Path } else { "" }
     Write-Host ""
-    Write-Host "Buka dashboard -> Perangkat Saya -> Tambah perangkat, lalu salin KODE AKTIVASI-nya."
-    $server = Ask "Alamat dashboard" "https://P-BALAP:8443"
-    $code = Read-Host "Kode aktivasi (contoh 7G7E-GEF9-E8XW)"
-    $pairArgs = @("-m", "agent", "pair", "--server", $server, "--code", $code)
-    if ((Test-Path ".\rdf-lan-ca.crt") -and $server -like "https://*") { $pairArgs += @("--ca-bundle", ".\rdf-lan-ca.crt") }
-    & $py @pairArgs
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "Pairing gagal. Pastikan: satu Wi-Fi dengan laptop dashboard, dashboard HTTPS menyala, kode belum kedaluwarsa." -ForegroundColor Yellow
-        exit 1
+    Write-Host "Langkah A - alamat dashboard." -ForegroundColor Cyan
+    Write-Host "  Cukup tekan ENTER untuk memakai alamat bawaan. Untuk menempel teks: KLIK KANAN (bukan Ctrl+V)."
+    while ($true) {
+        $server = (Read-Host "Alamat dashboard [https://P-BALAP:8443]") -replace '[\x00-\x1F]', ''
+        $server = $server.Trim().TrimEnd('/')
+        if (-not $server) { $server = "https://P-BALAP:8443" }
+        if ($server -match '^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$') {
+            Write-Host "  Itu KODE AKTIVASI, bukan alamat. Alamat contohnya https://P-BALAP:8443 (atau tekan ENTER)." -ForegroundColor Yellow
+            continue
+        }
+        if ($server -notmatch '^https?://') { $server = "https://$server" }
+        if ($server -notmatch '^https://[A-Za-z0-9.\-]+(:\d+)?$') {
+            Write-Host "  Alamat tidak valid. Contoh: https://P-BALAP:8443 atau https://192.168.1.9:8443" -ForegroundColor Yellow
+            continue
+        }
+        if ($server -notmatch ':\d+$') { $server = "$server`:8443" }
+        Write-Host "  Mengecek koneksi ke $server ..."
+        $check = & $py -c "import sys, requests
+try:
+    ca = sys.argv[2] if len(sys.argv) > 2 else ''
+    r = requests.get(sys.argv[1] + '/login', verify=ca or True, timeout=8)
+    print('OK' if r.status_code == 200 else 'HTTP %s' % r.status_code)
+except requests.exceptions.SSLError:
+    print('SSL')
+except Exception as e:
+    print('NET ' + type(e).__name__)" $server $ca 2>$null
+        if ($check -eq "OK") { Write-Host "  Terhubung." -ForegroundColor Green; break }
+        if ($check -eq "SSL") {
+            Write-Host "  Sertifikat tidak cocok. Pastikan file rdf-lan-ca.crt ada di folder ini dan berasal dari laptop dashboard." -ForegroundColor Yellow
+        } else {
+            Write-Host "  Tidak bisa menghubungi $server ($check)." -ForegroundColor Yellow
+            Write-Host "  Cek: satu Wi-Fi dengan laptop dashboard, jendela 'RDF Dashboard HTTPS' menyala di sana."
+            Write-Host "  Kalau nama komputer tidak dikenali, coba alamat IP-nya, misalnya https://192.168.1.9:8443"
+        }
+        if ((Ask "Coba lagi? (y/n)" "y") -ne "y") { exit 1 }
+    }
+
+    Write-Host ""
+    Write-Host "Langkah B - kode aktivasi." -ForegroundColor Cyan
+    Write-Host "  Di dashboard: Perangkat Saya -> Tambah perangkat (atau buka perangkat -> kode baru). Berlaku 30 menit."
+    while ($true) {
+        $code = ((Read-Host "Kode aktivasi (contoh 7G7E-GEF9-E8XW)") -replace '[\x00-\x1F\s]', '').ToUpper()
+        if ($code -notmatch '^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$') {
+            Write-Host "  Format kode salah. Harus 3 kelompok 4 huruf/angka, contoh 7G7E-GEF9-E8XW." -ForegroundColor Yellow
+            continue
+        }
+        $pairArgs = @("-m", "agent", "pair", "--server", $server, "--code", $code)
+        if ($ca) { $pairArgs += @("--ca-bundle", $ca) }
+        & $py @pairArgs
+        if ($LASTEXITCODE -eq 0) { break }
+        if ((Ask "Coba dengan kode lain? (y/n)" "y") -ne "y") { exit 1 }
     }
 }
 

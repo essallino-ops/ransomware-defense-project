@@ -1,4 +1,4 @@
-"""
+r"""
 agent/runtime.py - wires everything together for `python -m agent run`.
 
     watchdog observer --> Detector --> EventQueue (SQLite) --> Uploader --> HTTPS --> central API
