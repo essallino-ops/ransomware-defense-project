@@ -43,6 +43,17 @@ powershell -ExecutionPolicy Bypass -File scripts\lan_cert.ps1
 
 ## Memasang agent di komputer Windows lain
 
+**Cara mudah (paket ZIP):** di laptop dashboard buat paketnya, salin ZIP ke komputer lain (flashdisk),
+ekstrak ke misalnya `C:\RDF-Agent`, lalu ikuti `BACA_DULU.txt` (cukup jalankan `install_agent.ps1`).
+Paket hanya berisi kode agent + sertifikat CA publik; tanpa password, database, atau kunci rahasia.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\make_agent_package.ps1
+```
+
+**Cara manual:**
+
+
 1. Salin folder project ke komputer itu, **tanpa** `.venv`, `.env`, `agent_data`, `instance`, `data`, `logs`.
 2. Salin `instance\tls\rdf-lan-ca.crt` dari laptop dashboard ke folder project di komputer itu.
 3. Pasang Python 3.11, lalu di folder project:

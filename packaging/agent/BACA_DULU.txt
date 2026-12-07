@@ -1,0 +1,38 @@
+RDF WINDOWS AGENT - PAKET UNTUK KOMPUTER LAIN
+=============================================
+
+Isi paket ini hanya bagian AGENT (pemantau file + backup + notifikasi).
+Tidak ada password, database, atau kunci rahasia di dalamnya.
+  agent\, shared\, simulator\   kode agent dan simulator aman
+  requirements-agent.txt        library yang dibutuhkan (watchdog, requests)
+  install_agent.ps1             skrip instalasi
+  rdf-lan-ca.crt                sertifikat jaringan rumah (publik, aman dibagikan)
+
+SEBELUM MULAI
+  1. Komputer ini tersambung ke Wi-Fi rumah yang SAMA dengan laptop dashboard.
+  2. Di laptop dashboard: PostgreSQL dan jendela "RDF Dashboard HTTPS" menyala.
+  3. Python 3.11 terpasang (https://www.python.org/downloads/,
+     centang "Add python.exe to PATH").
+  4. Siapkan kode aktivasi: buka dashboard (https://P-BALAP:8443) -> Perangkat Saya
+     -> Tambah perangkat. Kode berlaku 30 menit.
+
+INSTALASI
+  1. Ekstrak ZIP ke folder tetap, misalnya C:\RDF-Agent
+     (jangan dijalankan dari dalam ZIP atau folder Downloads yang sering dibersihkan).
+  2. Buka PowerShell di folder itu, lalu jalankan:
+        powershell -ExecutionPolicy Bypass -File .\install_agent.ps1
+  3. Jawab pertanyaannya (alamat dashboard, kode aktivasi, folder yang dilindungi).
+
+UJI SIMULASI AMAN (hanya mengubah file dummy di C:\RDF-Sandbox)
+  Tunggu +/- 1 menit setelah instalasi, lalu:
+     .\.venv\Scripts\python.exe -m simulator.ransomware_behavior_simulator --run --sandbox C:\RDF-Sandbox
+  Kembalikan:
+     .\.venv\Scripts\python.exe -m simulator.ransomware_behavior_simulator --restore --sandbox C:\RDF-Sandbox
+
+PERINTAH LAIN
+  .\.venv\Scripts\python.exe -m agent status
+  .\.venv\Scripts\python.exe -m agent backup-status
+  .\.venv\Scripts\python.exe -m agent restore "C:\Users\NAMA\Documents"
+  .\.venv\Scripts\python.exe -m agent defender-status
+  .\.venv\Scripts\python.exe -m agent autostart remove        (berhenti otomatis)
+  .\.venv\Scripts\python.exe -m agent uninstall --yes         (hapus data agent)
