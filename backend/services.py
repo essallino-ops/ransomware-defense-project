@@ -261,6 +261,12 @@ def record_heartbeat(agent, info, ip=None):
     dev.last_seen_at = now
     if info.get("agent_version"):
         dev.agent_version = agent.agent_version = _clip(info.get("agent_version"), 32)
+    # The agent re-detects these on every heartbeat, so a renamed computer or an OS upgrade
+    # (e.g. Windows 10 -> 11) shows up without pairing again. Only non-empty strings are taken.
+    if isinstance(info.get("hostname"), str) and info["hostname"].strip():
+        dev.hostname = _clip(info["hostname"].strip(), 255)
+    if isinstance(info.get("os"), str) and info["os"].strip():
+        dev.os_info = _clip(info["os"].strip(), 255)
     health = info.get("health")
     if isinstance(health, dict) and len(str(health)) < 4000:
         dev.last_health = health

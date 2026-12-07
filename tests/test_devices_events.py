@@ -310,3 +310,18 @@ def test_device_ip_is_not_visible_to_other_users(app, client, alice, bob):
     login(client, "bob@test.local")
     r = client.get(f"/devices/{dev['id']}")
     assert r.status_code == 404 and b"192.168.1.23" not in r.data
+
+
+def test_heartbeat_updates_hostname_and_os(app, client, alice):
+    dev, cred = pair_device(client, "alice@test.local")
+    c = app.test_client()
+    c.post("/api/v1/agent/heartbeat", headers=auth(cred),
+           json={"hostname": "P-BALAP", "os": "Windows 11 (build 26300, x64)", "agent_version": "1.0.0"})
+    with app.app_context():
+        d = db.session.scalar(db.select(Device).where(Device.name == dev["name"]))
+        assert (d.hostname, d.os_info) == ("P-BALAP", "Windows 11 (build 26300, x64)")
+    # empty / wrong-typed values never wipe what is known
+    c.post("/api/v1/agent/heartbeat", headers=auth(cred), json={"hostname": "  ", "os": 123})
+    login(client, "alice@test.local")
+    page = client.get(f"/devices/{dev['id']}").get_data(as_text=True)
+    assert "Windows 11 (build 26300, x64)" in page and "P-BALAP" in page

@@ -86,11 +86,61 @@ def save_config(data_dir, cfg):
     secretstore.restrict_file(path)
 
 
+ARCH_NAMES = {"amd64": "x64", "x86_64": "x64", "x64": "x64", "arm64": "ARM64", "aarch64": "ARM64",
+              "x86": "x86", "i386": "x86", "i686": "x86", "armv7l": "ARM", "armv8l": "ARM"}
+
+
+def _arch(machine):
+    """AMD64/x86_64 is the generic 64-bit PC architecture (Intel or AMD) -> shown as 'x64' like Windows does."""
+    return ARCH_NAMES.get((machine or "").lower(), machine or "?")
+
+
+def os_description(system=None, release=None, version=None, machine=None, edition=None, linux_release=None,
+                   mac_version=None):
+    """Human-readable OS name, e.g. 'Windows 11 (build 26300, x64)' or 'Ubuntu 24.04.1 LTS (kernel 6.8.0, x64)'.
+    All arguments default to what this machine reports (they are parameters so tests can fake any OS)."""
+    system = system if system is not None else platform.system()
+    release = release if release is not None else platform.release()
+    machine = machine if machine is not None else platform.machine()
+    arch = _arch(machine)
+    if system == "Windows":
+        version = version if version is not None else platform.version()      # e.g. 10.0.26300
+        if edition is None:
+            try:
+                edition = platform.win32_edition() or ""
+            except Exception:
+                edition = ""
+        parts = version.split(".")
+        build = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else None
+        if "server" in edition.lower():
+            name = "Windows Server"
+        elif release == "10" and build and build >= 22000:   # Windows 11 still reports version 10.0
+            name = "Windows 11"
+        else:
+            name = f"Windows {release}"
+        return f"{name} (build {build}, {arch})" if build else f"{name} ({arch})"
+    if system == "Linux":
+        if linux_release is None:
+            try:
+                linux_release = platform.freedesktop_os_release()   # reads /etc/os-release
+            except (OSError, AttributeError):
+                linux_release = {}
+        distro = linux_release.get("PRETTY_NAME") or linux_release.get("NAME") or "Linux"
+        kernel = (release or "").split("-")[0]
+        return f"{distro} (kernel {kernel}, {arch})" if kernel else f"{distro} ({arch})"
+    if system == "Darwin":
+        mac_version = mac_version if mac_version is not None else platform.mac_ver()[0]
+        return f"macOS {mac_version} ({arch})" if mac_version else f"macOS ({arch})"
+    return f"{system} {release} ({arch})".strip()
+
+
 def device_info(agent_version):
-    """Minimal, non-personal host information sent at pairing/heartbeat."""
-    return {"hostname": socket.gethostname()[:255],
-            "os": f"{platform.system()} {platform.release()} ({platform.machine()})"[:255],
-            "agent_version": agent_version}
+    """Minimal, non-personal host information sent at pairing and with every heartbeat."""
+    try:
+        os_name = os_description()
+    except Exception:  # never let OS detection break pairing/heartbeats
+        os_name = f"{platform.system()} {platform.release()} ({_arch(platform.machine())})"
+    return {"hostname": socket.gethostname()[:255], "os": os_name[:255], "agent_version": agent_version}
 
 
 def pair(data_dir, server_url, activation_code, agent_version, transport=None, verify_tls=True):
