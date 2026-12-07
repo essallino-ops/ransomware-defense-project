@@ -46,9 +46,6 @@
     }, 30000);
   }
 
-  // Render UTC timestamps in the viewer's local time: <time datetime="...">
-  document.querySelectorAll("time[datetime]").forEach(function (t) {
-    var d = new Date(t.getAttribute("datetime"));
-    if (!isNaN(d)) { t.title = t.getAttribute("datetime"); t.textContent = d.toLocaleString(); }
-  });
+  // Times are rendered by the server in the dashboard zone (e.g. WIB, labelled);
+  // the exact UTC value stays in <time datetime> and the tooltip.
 })();

@@ -41,6 +41,13 @@ def as_utc(dt):
     return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
 
 
+def as_display_tz(dt, offset_hours=7):
+    """Aware datetime converted to the dashboard's display zone (fixed UTC offset)."""
+    from datetime import timedelta
+    dt = as_utc(dt)
+    return dt.astimezone(timezone(timedelta(hours=offset_hours))) if dt else None
+
+
 def _enum_check(column, values, name):
     vals = ", ".join(f"'{v}'" for v in values)
     return CheckConstraint(f"{column} IN ({vals})", name=name)

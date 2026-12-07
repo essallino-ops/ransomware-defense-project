@@ -5,7 +5,7 @@
 <section class="card">
   <h2>Kode aktivasi sekali pakai</h2>
   <div class="secret-box"><code id="code">{{ code }}</code><button class="btn secondary small" type="button" data-copy="#code">Salin</button></div>
-  <p class="notice">Kode ini hanya ditampilkan sekali, berlaku sampai {{ (device.pairing_expires_at|utc).strftime('%Y-%m-%d %H:%M') }} UTC, dan hangus setelah dipakai. Jangan bagikan ke orang lain.</p>
+  <p class="notice">Kode ini hanya ditampilkan sekali, berlaku sampai {{ (device.pairing_expires_at|local).strftime('%Y-%m-%d %H:%M') }} {{ tz_name }}, dan hangus setelah dipakai. Jangan bagikan ke orang lain.</p>
   <h2>Langkah di perangkat</h2>
   {% set ca = config.LOCAL_CA_FILE if (config.LOCAL_CA_FILE and request.is_secure) else '' %}
   {% if ca %}<p class="small-note">Dashboard ini memakai sertifikat jaringan lokal. Salin file <code>{{ ca }}</code>

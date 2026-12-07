@@ -59,6 +59,11 @@ class Config:
     # Set by serve_lan.py: the certificate is signed by a local CA, so agents need --ca-bundle <this file>
     LOCAL_CA_FILE = os.environ.get("RDF_LOCAL_CA_FILE", "")
 
+    # Time zone used to DISPLAY times in the dashboard (storage and API stay UTC).
+    # Default WIB = UTC+7 (Indonesia has no daylight saving). WITA: 8 / "WITA", WIT: 9 / "WIT".
+    DISPLAY_TZ_OFFSET_HOURS = _int("DISPLAY_TZ_OFFSET_HOURS", 7)
+    DISPLAY_TZ_NAME = os.environ.get("DISPLAY_TZ_NAME", "WIB")
+
     # Device is considered offline after this long without a heartbeat
     DEVICE_OFFLINE_AFTER = timedelta(minutes=_int("DEVICE_OFFLINE_MINUTES", 5))
 

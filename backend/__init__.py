@@ -50,6 +50,8 @@ def create_app(config_name=None, overrides=None):
     limiter.init_app(app)
     from backend import models  # noqa: F401  (register tables)
     app.add_template_filter(models.as_utc, "utc")
+    app.add_template_filter(lambda dt: models.as_display_tz(dt, app.config["DISPLAY_TZ_OFFSET_HOURS"]), "local")
+    app.add_template_global(app.config["DISPLAY_TZ_NAME"], "tz_name")
 
     from backend.security import load_current_user
     app.before_request(load_current_user)

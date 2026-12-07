@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-head"><h1>Undangan dibuat untuk {{ inv.email }}</h1></div>
 <section class="card">
-  <p>Kirim tautan berikut kepada pengguna melalui saluran yang aman. Tautan <b>hanya ditampilkan sekali</b>, berlaku sampai {{ (inv.expires_at|utc).strftime('%Y-%m-%d %H:%M') }} UTC, dan hanya bisa dipakai sekali.</p>
+  <p>Kirim tautan berikut kepada pengguna melalui saluran yang aman. Tautan <b>hanya ditampilkan sekali</b>, berlaku sampai {{ (inv.expires_at|local).strftime('%Y-%m-%d %H:%M') }} {{ tz_name }}, dan hanya bisa dipakai sekali.</p>
   <div class="secret-box"><code id="link">{{ link }}</code><button class="btn secondary small" type="button" data-copy="#link">Salin</button></div>
   <p class="notice">Role: {{ inv.role }}. Hanya hash token yang disimpan di database.</p>
   <a class="btn" href="{{ url_for('web.admin_users') }}">Kembali</a>
